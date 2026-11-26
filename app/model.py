@@ -56,6 +56,14 @@ def validate(project):
             slots = [g['slot'] for g in champion['gear']]
             if champion['owned'] and sorted(slots) != [1,2,3,4,5,6]: raise ValueError('Owned champion needs six gear slots')
             if len(slots) != len(set(slots)): raise ValueError('Duplicate gear slot')
+            if 'feats' in champion:
+                feats = champion['feats']
+                feat_ids = [f['id'] for f in feats['owned']]
+                equipped = feats['equipped_ids']
+                if len(feat_ids) != len(set(feat_ids)): raise ValueError('Duplicate owned feat')
+                if len(equipped) != len(set(equipped)) or not set(equipped).issubset(feat_ids): raise ValueError('Invalid equipped feat')
+                if len(equipped) > feats['slots']: raise ValueError('Too many equipped feats')
+                if any(len(f['stat_bonuses']) != 6 for f in feats['owned']): raise ValueError('Feat needs six stat bonuses')
     return project
 
 def check_shape(value, spec, root):

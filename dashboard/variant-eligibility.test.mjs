@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from './dist/variant-eligibility.mjs';
+const champion=(overrides={})=>({id:1,name:'Candidate',seat:1,stats:[14,14,14,12,13,12],potentialStats:[14,14,14,13,14,12],roles:'Support',species:'Human',affiliations:'',affiliationsKnown:true,alignment:'Lawful Good',...overrides});
+const rules=text=>variantRuleSet('Talin Uran',{number:2,name:'Once Upon a Gazer',rules:text});
+const feat=(id,name,index,bonus)=>({id,name,stat_bonuses:Array.from({length:6},(_,i)=>i===index?bonus:0),alignment:null});
+
+test('Owned feats give definite answers and flag equipped versus required changes',()=>{
+  const rule=rules('Only Champions with INT 13 or higher can be used.');
+  const owned=[feat(101,'Keen Mind',3,1)];
+  const c=champion({accountFeats:{owned,equipped_ids:[],slots:1}});
+  const available=evaluateVariant(c,rule);
+  assert.equal(available.status,'pass');assert.equal(available.featRequired,true);assert.match(available.reason,/Equip Keen Mind/);
+  const equipped=evaluateVariant({...c,accountFeats:{...c.accountFeats,equipped_ids:[101]}},rule);
+  assert.equal(equipped.status,'pass');assert.match(equipped.reason,/Keen Mind \(equipped\)/);
+  assert.equal(evaluateVariant({...c,accountFeats:{owned:[],equipped_ids:[],slots:1}},rule).status,'blocked');
+  const maximum=rules('Only Champions with INT 12 or lower can be used.');
+  const remove=evaluateVariant({...c,accountFeats:{...c.accountFeats,equipped_ids:[101]}},maximum);
+  assert.equal(remove.status,'pass');assert.match(remove.reason,/unequip Keen Mind/);
+});
+
+test('Feat feasibility checks a single loadout with slot limits and supports alignment feats',()=>{
+  const owned=[feat(101,'Keen Mind',3,1),feat(102,'Dexterous',1,1)];
+  const rule=rules('Only Champions with INT 13 or higher AND DEX 15 or higher can be used.');
+  assert.equal(evaluateVariant(champion({accountFeats:{owned,equipped_ids:[],slots:1}}),rule).status,'blocked');
+  assert.equal(evaluateVariant(champion({accountFeats:{owned,equipped_ids:[],slots:2}}),rule).status,'pass');
+  const minimal=evaluateVariant(champion({accountFeats:{owned:[feat(1,'Small boost',3,1),feat(2,'Large boost',3,2)],equipped_ids:[],slots:2}}),rules('Only Champions with INT 14 or higher can be used.'));
+  assert.match(minimal.reason,/Equip Large boost/);assert.doesNotMatch(minimal.reason,/Small boost/);
+  const alignment={rule:{type:'alignment',values:['Good']},unknown:[],required:false};
+  const result=evaluateVariant(champion({alignment:'Lawful Evil',accountFeats:{owned:[{...feat(103,'Redemption Arc',0,0),alignment:'Lawful Good'}],equipped_ids:[],slots:1}}),alignment);
+  assert.equal(result.status,'pass');assert.match(result.reason,/Equip Redemption Arc/);
+});
+
+test('Squad percentages include missing references and unowned champions without inflating eligibility',()=>{
+  const cards=[1,2,3,4,5].map(id=>({identity:{id}}));
+  const results=new Map([[1,{status:'pass'}],[2,{status:'review'}],[3,{status:'blocked'}],[5,{status:'pass'}]]);
+  assert.deepEqual(squadEligibility(cards,results,new Set([1,2,3,4])),{pass:1,review:2,blocked:2,total:5,percent:20});
+  assert.deepEqual(squadEligibility([],results,new Set()),{pass:0,review:0,blocked:0,total:0,percent:null});
+});
+test('Simple stat thresholds and AND/OR are evaluated independently, without partial parsing',()=>{
+  const both=rules('Only Champions with DEX 14 or higher AND INT 12 or higher can be used.');
+  assert.equal(evaluateVariant(champion(),both).status,'pass');
+  assert.equal(evaluateVariant(champion({stats:[14,13,14,12,13,12],potentialStats:[14,13,14,12,13,12]}),both).status,'blocked');
+  const either=rules('Only Champions with DEX 15 or higher OR WIS 13 or higher can be used.');
+  assert.equal(evaluateVariant(champion(),either).status,'pass');
+  const unsupported=rules('Only Champions with DEX 14 or higher and a special quest item can be used.');
+  assert.equal(evaluateVariant(champion(),unsupported).status,'review');
+});
+test('Possible stat feats and missing stats are review cases, not assumed eligibility',()=>{
+  const r=rules('Only Champions with INT 13 or higher can be used.');
+  assert.equal(evaluateVariant(champion(),r).status,'review');
+  assert.equal(evaluateVariant(champion({potentialStats:[]}),r).status,'blocked');
+  assert.equal(evaluateVariant(champion({stats:[]}),r).status,'review');
+});
+test('Tanis species OR affiliation is preserved and Support-only differs from multi-role Support',()=>{
+  const taking=variantRuleSet('Tanthalas Half-Elven',{name:'Taking Solace',number:1,rules:'Tanis starts in the formation. He can be moved, but not removed. You may only use Champions who are Humans, Elves, Half-Elves, or members of the Heroes of the Lance affiliation.'});
+  assert.equal(evaluateVariant(champion({species:'Elf (High)'}),taking).status,'pass');
+  assert.equal(evaluateVariant(champion({species:'Dwarf',affiliations:'Heroes of the Lance'}),taking).status,'pass');
+  assert.equal(evaluateVariant(champion({species:'Dwarf'}),taking).status,'blocked');
+  const role=variantRuleSet('Tanthalas Half-Elven',{name:'Role For Initiative',number:3,rules:'Tanis starts in the formation. He can be moved, but not removed. Other than Tanis, you may not use Champions who only have the Support Role.'});
+  assert.equal(evaluateVariant(champion(),role).status,'blocked');
+  assert.equal(evaluateVariant(champion({roles:'Tank, Support'}),role).status,'pass');
+  assert.equal(evaluateVariant(champion(),role,champion()).status,'pass');
+});
+test('Required champion reserves its bench seat, while damage conditions do not ban supports',()=>{
+  const r=rules('Talin starts in the formation and cannot be removed. Only Champions with WIS 13 or higher can be used.');
+  const main=champion({id:2,name:'Talin',seat:1});
+  assert.equal(evaluateVariant(champion(),r,main).status,'blocked');
+  assert.equal(evaluateVariant(main,r,main).status,'pass');
+  const damage=variantRuleSet('Tanis',{name:'Chosen Path',number:2,rules:'Tanis starts in the formation. He can be moved, but not removed. Only Tanis and Champions buffed by his Two Worlds specialization can deal damage.'});
+  assert.equal(evaluateVariant(champion(),damage).status,'pass');
+  assert.ok(damage.notes.length);
+});
+test('Unknown variant text is review; aliases resolve stable champion identities',()=>{
+  assert.equal(evaluateVariant(champion(),variantRuleSet('Missing',null)).status,'review');
+  assert.equal(findEventChampion([{id:182,name:'Tanis'}],'Tanthalas Half-Elven').id,182);
+  assert.equal(findEventChampion([{id:99,name:'Talin'}],'Talin Uran').id,99);
+});
+test('Reviewed alignment and role exclusions do not inherit a different champion’s rule',()=>{
+  const good=variantRuleSet('Penelope',{name:'Half-Pint Friends',number:3,rules:'Only Good Champions may be used.'});
+  assert.equal(evaluateVariant(champion(),good).status,'pass');
+  assert.equal(evaluateVariant(champion({alignment:'Lawful Evil'}),good).status,'blocked');
+  const noDps=variantRuleSet('Turiel',{name:"DPS's Day Off",number:3,rules:'DPS champions cannot be used.'});
+  assert.equal(evaluateVariant(champion({roles:'DPS, Support'}),noDps).status,'blocked');
+  const unrelated=variantRuleSet('Unrelated',{name:'Taking Solace',number:1,rules:'You may only use Champions with special quest unlocks.'});
+  assert.equal(evaluateVariant(champion(),unrelated).status,'review');
+});
+
+test('Warduke Yield accepts Evil OR Chaotic OR Gold Find and reserves Warduke’s seat',()=>{
+  const rule=variantRuleSet('Warduke',{number:2,name:'Yield!',rules:"Warduke joins the formation. He can't be moved or removed. Only Evil Champions, Chaotic Champions, or Champions with the Gold Find role can be used."});
+  const main=champion({id:100,name:'Warduke',seat:8,alignment:'Chaotic Evil'});
+  assert.deepEqual(rule.unknown,[]);assert.equal(rule.required,true);
+  for(const overrides of [{alignment:'Lawful Evil'},{alignment:'Chaotic Good'},{roles:'Support / Gold'},{roles:'Gold Find'}])assert.equal(evaluateVariant(champion(overrides),rule,main).status,'pass');
+  assert.equal(evaluateVariant(champion(),rule,main).status,'blocked');
+  assert.equal(evaluateVariant(champion({alignment:'Lawful Evil',seat:8}),rule,main).status,'blocked');
+  assert.equal(evaluateVariant(main,rule,main).status,'pass');
+  const unsupported=variantRuleSet('Other',{number:2,name:'Other',rules:'Only Evil Champions or Champions with a special quest unlock can be used.'});
+  assert.equal(evaluateVariant(champion({alignment:'Lawful Evil'}),unsupported).status,'review');
+});
+
+test('Stat phrasing supports full names, of, shared thresholds and preserves compound uncertainty',()=>{
+  for(const text of ['Only Champions with a Strength stat of 13 or higher can be used.','Only Champions with Strength of 12 or higher can be used.','Only Champions with CON of 14 or higher can be used.','Only Champions with INT and WIS of 11 or higher can be used.'])assert.equal(evaluateVariant(champion(),rules(text)).status,'pass');
+  const shared=rules('Only Champions with INT and WIS of 13 or higher can be used.');
+  assert.equal(evaluateVariant(champion({potentialStats:[]}),shared).status,'blocked');
+  const unsupported=rules('Only Champions with Strength of 12 or higher and special quest access can be used.');
+  assert.equal(evaluateVariant(champion(),unsupported).status,'review');
+});
+
+test('Reviewed mixed traits preserve alternatives and do not match unrelated variants',()=>{
+  const paultin=variantRuleSet('Paultin',{number:2,name:'Grand Revel Rock Band',rules:'Only Bards or Champions with a CHA score of 15 or higher can be used.'});
+  assert.equal(evaluateVariant(champion({classes:'Bard / Rogue'}),paultin).status,'pass');
+  assert.equal(evaluateVariant(champion({classes:'Rogue',potentialStats:[]}),paultin).status,'blocked');
+  const karlach=variantRuleSet('Karlach',{number:3,name:"Zariel's Champion",rules:'Other than Karlach, you may only use Champions with a STR of 10+ and a CHA of 13+.'});
+  assert.equal(evaluateVariant(champion({stats:[10,10,10,10,10,13]}),karlach).status,'pass');
+  assert.equal(evaluateVariant(champion({stats:[9,10,10,10,10,13],potentialStats:[]}),karlach).status,'blocked');
+});

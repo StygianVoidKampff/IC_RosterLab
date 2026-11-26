@@ -1,14 +1,23 @@
 import {variantRestrictions} from './variant-restrictions.mjs';
 
+export function defaultEventId(events,now=Date.now()){
+  const dated=events.filter(event=>Number.isFinite(Date.parse(event.start)));
+  const active=dated.filter(event=>Date.parse(event.start)<=now&&now<Date.parse(event.start)+21*86400000)
+    .sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)||Number(!!a.isSpoiler)-Number(!!b.isSpoiler));
+  if(active.length)return active[0].id;
+  const upcoming=dated.filter(event=>Date.parse(event.start)>now).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start));
+  return upcoming[0]?.id??dated.sort((a,b)=>Date.parse(b.start)-Date.parse(a.start))[0]?.id??null;
+}
+
 export function mountEventPlanner(clearTarget){
   const panel=document.querySelector('.event-planner');
-  const details=panel.querySelector('details');
+  const toggle=panel.querySelector('#planner-toggle');
+  const body=panel.querySelector('#planner-body');
   const sync=panel.querySelector('#planner-sync');
   const eventSelect=panel.querySelector('#planner-event');
   const championSelect=panel.querySelector('#planner-champion');
   const status=panel.querySelector('#planner-status');
   const spoilers=panel.querySelector('#planner-spoilers');
-  const previewLink=panel.querySelector('#planner-spoiler-preview');
   const archiveSource=source=>source?.startsWith('https://emmotes.github.io/ic_spoilers/');
   const visibleSource=champion=>spoilers.checked||!archiveSource(champion.source)?champion.source:null;
   const content=panel.querySelector('#planner-variants');
@@ -24,16 +33,16 @@ export function mountEventPlanner(clearTarget){
     dps:button.querySelector('.target-dps').textContent
   }));
   const snapshot=document.querySelector('#event-library-data');
-  let library={events:[],currentId:null},loaded=false;
+  let library={events:[],currentId:null},selectionExplicit=false;
   let targetZone=null,tierCells=[];
-  const coverageNote=documentNode('span');
+  const clearButton=panel.querySelector('#planner-clear-target');
   panel.querySelector('#planner-clear-target').addEventListener('click',clearTarget);
   const activeEvent=()=>library.events.find(event=>event.id===eventSelect.value);
   const numberFormat=new Intl.NumberFormat();
 
   function highlightTargets(){
-    coverageNote.textContent=targetZone===null?'Hover or select a zone on the scale above.':
-      `Through Zone ${numberFormat.format(targetZone)} · highlighted tiers are within this target.`;
+    clearButton.hidden=targetZone===null;
+    clearButton.title=targetZone===null?'No target selected':`Clear target Zone ${numberFormat.format(targetZone)}`;
     for(const {cell,zone,mark} of tierCells){
       const covered=targetZone!==null&&zone<=targetZone;
       cell.classList.toggle('meets-target',covered);
@@ -63,13 +72,6 @@ export function mountEventPlanner(clearTarget){
     if(rulesButton===button)return;
     closeRules();
     rulesPopup.replaceChildren(documentNode('p',record.rules));
-    if(source){
-      const link=documentNode('a','Open variant source');
-      link.href=source;
-      link.target='_blank';
-      link.rel='noreferrer';
-      rulesPopup.append(link);
-    }
     rulesButton=button;
     rulesButton.setAttribute('aria-expanded','true');
     rulesPopup.showPopover();
@@ -88,7 +90,13 @@ export function mountEventPlanner(clearTarget){
   rulesPopup.addEventListener('pointerleave',event=>{
     if(!rulesPinned&&!rulesButton?.closest('td').contains(event.relatedTarget))closeRules();
   });
-  details.addEventListener('toggle',()=>{if(!details.open)closeRules();});
+  function setExpanded(open){
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.textContent=open?'▾ Events':'▸ Events';
+    body.hidden=!open;
+    if(!open)closeRules();
+  }
+  toggle.addEventListener('click',()=>setExpanded(body.hidden));
   document.addEventListener('pointerdown',event=>{
     if(rulesButton&&!rulesPopup.contains(event.target)&&!rulesButton.closest('td').contains(event.target))closeRules();
   });
@@ -155,11 +163,6 @@ export function mountEventPlanner(clearTarget){
     tierCells=[];
     if(!champion)return;
 
-    const note=documentNode('p',undefined,'planner-note');
-    note.append(coverageNote,' Check the variant rules for lineup restrictions.');
-    if(!spoilers.checked&&archiveSource(champion.source))note.append(' Enable Show spoilers for archive text.');
-    content.append(note);
-
     const table=documentNode('table',undefined,'planner-table');
     const head=table.createTHead().insertRow();
     for(const label of ['Variant','Required','Alignment','Role','Other restrictions','Tier 1','Tier 2','Tier 3','Tier 4']){
@@ -189,23 +192,12 @@ export function mountEventPlanner(clearTarget){
 
     const frame=documentNode('div',undefined,'planner-table-frame');
     frame.append(table);
-    content.append(frame,documentNode('p','✓ Required · × Optional · 🔒 Fixed · ↔ Movable · ? Unverified','planner-note'));
-    const sources=documentNode('p',undefined,'planner-note');
-    const roster=documentNode('a','Publisher roster');
-    roster.href=event.source;
-    sources.append(roster);
-    const variantSource=visibleSource(champion);
-    if(variantSource){
-      const variants=documentNode('a','Variant reference');
-      variants.href=variantSource;
-      sources.append(' · ',variants);
-    }
-    for(const link of sources.querySelectorAll('a')){link.target='_blank';link.rel='noreferrer';}
-    content.append(sources);
+    content.append(frame);
     highlightTargets();
   }
 
   function fillChampions(){
+    eventSelect.title=activeEvent()?.isSpoiler?'Upcoming preview is tentative. Recurring roster details may reflect previous editions.':'Published event roster';
     const champion=championSelect.value;
     championSelect.replaceChildren();
     for(const row of activeEvent()?.champions??[]){
@@ -223,44 +215,51 @@ export function mountEventPlanner(clearTarget){
     library=next;
     eventSelect.replaceChildren();
     const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
-    for(const event of library.events){
-      const option=documentNode('option',`${event.name} · ${date.format(new Date(event.start))}${event.id===library.currentId?' · Current':''}`);
+    const visible=library.events.filter(event=>spoilers.checked||!event.isSpoiler);
+    for(const event of visible){
+      const option=documentNode('option',`${event.name} · ${date.format(new Date(event.start))}${event.isSpoiler?' · Preview (tentative)':event.id===library.currentId?' · Current':''}`);
       option.value=event.id;
       eventSelect.append(option);
     }
-    const preferred=preferCurrent?library.currentId:previous;
+    const defaultId=defaultEventId(visible);
+    const preferred=preferCurrent||!selectionExplicit?defaultId:previous;
     if([...eventSelect.options].some(option=>option.value===preferred))eventSelect.value=preferred;
+    else if(defaultId)eventSelect.value=defaultId;
+    eventSelect.title=activeEvent()?.isSpoiler?'Upcoming preview is tentative. Recurring roster details may reflect previous editions.':'Published event roster';
     eventSelect.disabled=!eventSelect.options.length;
     fillChampions();
   }
 
-  async function loadLibrary(method){
+  async function loadLibrary(method,automatic=false){
+    if(sync.disabled)return;
     sync.disabled=true;
     spoilers.disabled=true;
     try{
       const options=method==='POST'?{
         method,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({includeSpoilers:spoilers.checked})
+        body:JSON.stringify({includeSpoilers:spoilers.checked,onlyIfStale:automatic})
       }:{method};
       const response=await fetch('/api/local/event-library',options);
       if(!response.ok){
         const error=await response.json().catch(()=>null);
         throw Error(error?.error??'Open the local lab to sync events.');
       }
-      fillEvents(await response.json(),method==='POST');
-      loaded=true;
-      status.textContent=library.events.length?method==='POST'?`Synced · ${library.events.length} saved events`:'':'Use Sync events to load the current event.';
-    }catch(error){status.textContent=error.message;}
+      fillEvents(await response.json(),method==='POST'&&!automatic);
+      document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:library}));
+      const checked=spoilers.checked?library.spoilersSyncedAt:library.syncedAt;
+      sync.title=checked?`Sync events · Last checked ${new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(checked))} · Automatic daily sync`:'Sync public event data';
+      status.textContent=library.events.length?'':'No saved events yet. Sync to load events.';
+    }catch(error){status.textContent=error.message+' Saved events remain available.';}
     finally{sync.disabled=false;spoilers.disabled=false;}
   }
 
-  spoilers.checked=false;
+  spoilers.checked=true;
   spoilers.addEventListener('change',()=>{
-    previewLink.hidden=!spoilers.checked;
-    renderVariants();
+    fillEvents(library);
+    if(spoilers.checked&&!snapshot)loadLibrary('POST',true);
   });
-  eventSelect.addEventListener('change',fillChampions);
+  eventSelect.addEventListener('change',()=>{selectionExplicit=true;fillChampions();});
   championSelect.addEventListener('change',renderVariants);
   if(snapshot){
     fillEvents(JSON.parse(snapshot.textContent));
@@ -271,9 +270,12 @@ export function mountEventPlanner(clearTarget){
     return;
   }
   fillEvents(library);
-  details.addEventListener('toggle',()=>{if(details.open&&!loaded&&!sync.disabled)loadLibrary('GET');});
+  // Runs even with the panel collapsed. Server timestamps throttle checks across tabs/reloads.
+  void loadLibrary('GET').then(()=>loadLibrary('POST',true));
+  setInterval(()=>{if(!document.hidden)void loadLibrary('POST',true);},60*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadLibrary('POST',true);});
   sync.addEventListener('click',()=>{
-    details.open=true;
+    setExpanded(true);
     status.textContent='Syncing public event data…';
     loadLibrary('POST');
   });

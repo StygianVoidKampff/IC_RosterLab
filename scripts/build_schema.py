@@ -13,6 +13,7 @@ def scoped(**props): return obj(id=S,account_id=S,**props)
 def main():
     defs={}
     defs['provenance']=obj(source_id=S,ownership_synced_at=nullable(S),gear_synced_at=nullable(S),legendaries_synced_at=nullable(S),imported_at=S,import_method=S)
+    defs['provenance']['properties']['raw_sync_id']=S
     defs['legendary']=obj(legendary_level=N,effect=S,base_effect=S)
     defs['gear']=obj(slot={'type':'integer','minimum':1,'maximum':6},item_level=N,legendary=nullable(ref('legendary')))
     defs['choice']=obj(options=arr(S),optional=B)
@@ -23,6 +24,8 @@ def main():
     defs['source']=obj(id=S,name=S,website=S,credit=S)
     defs['champion']=obj(id=N,name=S,seat=nullable(N),roles=nullable(arr(S)),portrait_url=nullable(S),source_id=S)
     defs['state']=obj(id=N,owned=B,gear=arr(ref('gear')))
+    # Additive: older snapshots have no verified feat inventory.
+    defs['state']['properties']['feats']=obj(slots=N,equipped_ids=arr(N),owned=arr(obj(id=N,name=S,stat_bonuses=arr(N),alignment=nullable(S))))
     defs['snapshot']=scoped(provenance=ref('provenance'),champions=arr(ref('state')),resources=obj(scales=nullable(N),reforge_cost=nullable(N),source_id=S,observed_at=nullable(S)))
     defs['template']=obj(id=S,name=S,recipe=ref('recipe'))
     defs['instance']=scoped(template_id=S,name=S,recipe=ref('recipe'),status=enum('historical_pool','untested','tested','retired'))

@@ -1,9 +1,10 @@
+import './build-ui.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
-const files=['index.html','styles.css','app.js','domain.mjs','oracle-context.mjs','oracle-budget.mjs','oracle-facts.mjs','oracle-ui.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js','data.json'];
+const files=['index.html','styles.css','app.js','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-budget.mjs','oracle-facts.mjs','oracle-ui.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js','data.json'];
 const type=file=>file.endsWith('.html')?'text/html; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':file.endsWith('.json')?'application/json':'text/javascript; charset=utf-8';
 const assets=Object.fromEntries(files.map(file=>['/'+file,{body:read('dist/'+file),type:type(file)}]));
 const dragonOrnament=fs.readFileSync(path.join(root,'dist/dragon-ornament.webp')).toString('base64');

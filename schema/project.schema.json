@@ -139,6 +139,9 @@
         },
         "import_method": {
           "type": "string"
+        },
+        "raw_sync_id": {
+          "type": "string"
         }
       },
       "required": [
@@ -467,6 +470,67 @@
           "items": {
             "$ref": "#/$defs/gear"
           }
+        },
+        "feats": {
+          "type": "object",
+          "properties": {
+            "slots": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "equipped_ids": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "owned": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "stat_bonuses": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "alignment": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "stat_bonuses",
+                  "alignment"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "slots",
+            "equipped_ids",
+            "owned"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

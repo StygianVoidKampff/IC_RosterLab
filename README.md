@@ -1,10 +1,18 @@
 # IC_RosterLab
 
-Version **2026.11.15**
+Version **2026.11.26**
 
 A local Idle Champions dashboard for comparing saved formations, tracking versioned benchmarks, and planning event variants against DPS and zone targets. It keeps account data scoped to each Steam or Epic account.
 
 Account data powered by [Byteglow](https://ic.byteglow.com/). The Event planner uses publisher announcements and credits [Emmotes’ Idle Champions Spoilers](https://emmotes.github.io/ic_spoilers/) for opt-in spoiler references.
+
+For direct roster updates, open **Settings**, select Steam or Epic, save that account's userId/hash once, and click **Sync roster**. The Windows local server reads ownership, gear and Legendary data using the read-only protocol adapted from [Emmotes/ic_servercalls](https://github.com/Emmotes/ic_servercalls) (MIT). It appends a validated account snapshot while preserving formations, benchmarks and the other account. Direct reads are attributed to the game servers, and previous Byteglow data and portrait credits remain intact. No export files, chat handoffs or Oracle tokens are needed.
+
+**Champions** mode provides a searchable reference styled like the lab, using [Emmotes’ Idle Champions Wiki](https://emmotes.github.io/ic_wiki/). Search names with accent and punctuation tolerance, use the arrow keys to select results, and browse overview, abilities, specializations, equipment and feats. Ownership and current item levels are shown only for the selected account. Reference text is cached locally for 24 hours with a saved-copy fallback during outages. It remains separate from roster snapshots and tested conclusions and uses no Oracle tokens.
+
+**Eligibility** mode compares saved event variants with the selected account's champions. It groups results by bench seat and separates passes, blocks and review cases for supported hard entry restrictions. A horizontal squad overview compares the latest saved lineups. Owned stat/alignment feats and available slots are checked, with required feat changes flagged. Missing rules and unsupported clauses remain review cases. Position/damage rules and special champion bypasses require manual formation review. See [eligibility coverage](docs/variant-eligibility.md). The selected formation is highlighted without inheriting its benchmark as proof of variant completion.
+
+Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer. The expanded [event selection planner](docs/event-planner-design.md) remains a design proposal, not an implemented feature.
 
 ## Run the demo
 
@@ -14,10 +22,12 @@ Use Python 3.8 or newer and Node.js 24. From the repository root, run these Powe
 New-Item -ItemType Directory -Force private | Out-Null
 if (-not (Test-Path private/project.json)) { Copy-Item examples/project.json private/project.json }
 python scripts/export_dashboard.py
+npm --prefix dashboard install
+npm --prefix dashboard run build:ui
 npm --prefix dashboard run start:local
 ```
 
-Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. Click **Sync events** to fetch public event data. The DM Oracle and Event Journal are paused.
+Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. Events automatically check for updates at startup and daily while the local dashboard remains open, including after returning from sleep. Successful sync timestamps persist across reloads and tabs; failed automatic attempts retry after an hour while preserving saved events. **Sync events** forces an immediate refresh. **Show spoilers** is checked by default to fetch tentative upcoming events and their available variant details from Emmotes; published announcements come from Steam. Upcoming previews are labeled and hidden when spoilers are off. Event syncing uses public pages, never Oracle tokens. The DM Oracle and Event Journal are paused.
 
 ## Run in GitHub Codespaces
 

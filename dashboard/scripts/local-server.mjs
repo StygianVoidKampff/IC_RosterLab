@@ -6,7 +6,10 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createWorker} from '../worker/index.mjs';
 import {saveFormationVersion,saveFormationBenchmark} from '../local/formation-store.mjs';
-import {savedEvents,syncPublishedEvents} from '../local/event-library.mjs';
+import {savedEvents,createEventSync} from '../local/event-library.mjs';
+import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
+import {archiveGameSync} from '../local/sync-archive.mjs';
+import {loadChampionReference} from '../local/champion-reference.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
 fs.mkdirSync(privateDir,{recursive:true});
@@ -28,22 +31,36 @@ const vaultFile=path.join(privateDir,'game-connections.json'),envFile=path.join(
 function apiKey(){if(inCodespaces)return '';const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';const line=text.split(/\r?\n/).find(l=>/^OPENAI_API_KEY=/.test(l));return line?line.slice(15).trim().replace(/^['"]|['"]$/g,''):process.env.OPENAI_API_KEY??'';}
 const bucket={async get(key){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json');if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,'utf8'));return {etag:value.etag,json:async()=>JSON.parse(value.text)};},async put(key,text,options={}){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json'),previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;if(options.onlyIf instanceof Headers&&previous)return null;if(options.onlyIf?.etagMatches&&options.onlyIf.etagMatches!==previous?.etag)return null;const etag=crypto.createHash('sha256').update(text).digest('hex');fs.writeFileSync(file+'.tmp',JSON.stringify({etag,text}));fs.renameSync(file+'.tmp',file);return {etag};}};
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json'};
-const assets={};for(const name of ['index.html','styles.css','app.js','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-budget.mjs','oracle-facts.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
+const assets={};for(const name of ['index.html','styles.css','app.js','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-budget.mjs','oracle-facts.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
 assets['/dragon-ornament.webp']={body:fs.readFileSync(path.join(dist,'dragon-ornament.webp')),type:'image/webp'};
 assets['/data.json']={body:JSON.stringify(data),type:'application/json'};
-if(!inCodespaces)assets['/index.html'].body=assets['/index.html'].body.replace('<label for="account">','<a href="/settings" class="quiet">Connections</a><label for="account">');
+if(inCodespaces)assets['/index.html'].body=assets['/index.html'].body.replace('<a id="connections-link" href="/settings">','<a id="connections-link" href="/settings" hidden>');
 assets['/oracle-ui.mjs'].body=assets['/oracle-ui.mjs'].body.replaceAll('Saved to this signed-in account’s cloud journal.','Saved on this computer for the selected game account.').replaceAll('ChatGPT sign-in identifies you; this Oracle uses the Site’s API project.','Local app · credentials stay on this computer. Oracle requests use your OpenAI API project.');
 const worker=createWorker(assets,data);
-let eventSync;
+const syncEvents=createEventSync(bucket,data.champions);
 function send(res,status,value,type='application/json'){res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Set-Cookie':sessionCookie});res.end(type.startsWith('application/json')?JSON.stringify(value):value);}
-function gameStatus(){const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};return data.accounts.map(a=>({id:a.id,label:a.label,platform:a.platform,connected:!!v[a.id]}));}
+function gameStatus(){const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};return data.accounts.map(a=>({id:a.id,label:a.label,platform:a.platform,last_synced_at:a.last_synced_at,connected:!!v[a.id]}));}
+async function gameCredentials(accountId){
+  if(process.platform!=='win32')throw Error('Saved game connections require Windows.');
+  const vault=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};
+  if(!vault[accountId])throw Error('Save credentials for the selected account first.');
+  return new Promise((resolve,reject)=>{
+    const script="$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString $v; $p=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }";
+    const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,stdio:['pipe','pipe','pipe']});
+    let value='';child.stdout.on('data',chunk=>value+=chunk);child.stderr.resume();
+    child.on('error',()=>reject(Error('Could not unlock this account’s saved connection.')));
+    child.on('close',code=>{try{if(code!==0)throw Error();resolve(JSON.parse(value));}catch{reject(Error('Could not unlock this account’s saved connection.'));}finally{value='';}});
+    child.stdin.end(vault[accountId]);
+  });
+}
+const rosterSyncs=new Map();
 async function protectGameCredentials(value){
   if(process.platform!=='win32')throw Error('Local game credential storage currently requires Windows protection.');
   return new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString -String $v -AsPlainText -Force; ConvertFrom-SecureString -SecureString $s"],{windowsHide:true,stdio:['pipe','pipe','pipe']});let encrypted='';child.stdout.on('data',c=>encrypted+=c);child.stderr.resume();child.on('error',()=>reject(Error('Windows credential protection unavailable.')));child.on('close',code=>code===0&&encrypted.trim()?resolve(encrypted.trim()):reject(Error('Could not protect local credentials.')));child.stdin.end(JSON.stringify(value));});
 }
 function updateSavedData(project){
-  data.test_runs=project.test_runs;
-  data.formation_instances=project.formation_instances;assets['/data.json'].body=JSON.stringify(data);
+  for(const key of Object.keys(data))if(Object.hasOwn(project,key))data[key]=project[key];
+  assets['/data.json'].body=JSON.stringify(data);
   // Keep the portable dashboard export in step with the canonical saved records.
   const publicFields=['schema_version','accounts','data_sources','champions','snapshots','formation_templates','formation_instances','test_runs','conclusions','recommendations','plans','workflows'];
   try{fs.writeFileSync(path.join(dist,'data.json'),JSON.stringify(Object.fromEntries(publicFields.map(k=>[k,data[k]]))));}catch{ /* Canonical save succeeded; exports can be regenerated. */ }
@@ -65,7 +82,32 @@ http.createServer(async(req,res)=>{
     }
     if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
     if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!apiKey(),accounts:gameStatus()});return;}
+    if(url.pathname==='/api/local/champion-reference'&&req.method==='GET'){
+      try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
+    }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/sync-roster'&&req.method==='POST'){
+      if(inCodespaces){send(res,404,{error:'Saved account syncing is available in the local Windows setup.'});return;}
+      const input=JSON.parse(body.toString());
+      if(!input||Object.keys(input).length!==1||!data.accounts.some(a=>a.id===input.account_id)){send(res,400,{error:'Choose a local account to sync.'});return;}
+      const accountId=input.account_id;
+      try{
+        if(!rosterSyncs.has(accountId)){
+          const pending=(async()=>{
+            const credentials=await gameCredentials(accountId);
+            const result=await readGameAccount(credentials);
+            const archive=await archiveGameSync(path.join(root,'private/sync-archive'),accountId,result);
+            const saved=saveGameAccount(path.join(root,'private/project.json'),accountId,{...result,archive_id:archive.sync_id});
+            updateSavedData(saved.project);
+            return {account_id:accountId,synced_at:saved.snapshot.provenance.gear_synced_at,owned:saved.snapshot.champions.filter(c=>c.owned).length,legendary_slots:saved.snapshot.champions.flatMap(c=>c.gear).filter(g=>g.legendary).length};
+          })();
+          rosterSyncs.set(accountId,pending);
+        }
+        const pending=rosterSyncs.get(accountId);
+        try{send(res,200,await pending);}finally{if(rosterSyncs.get(accountId)===pending)rosterSyncs.delete(accountId);}
+      }catch(error){send(res,400,{error:error.status?error.message:['Saved game connections require Windows.','Save credentials for the selected account first.','Could not unlock this account’s saved connection.'].includes(error.message)?error.message:'Roster sync failed. Your saved roster is unchanged.'});}
+      return;
+    }
     if(url.pathname==='/api/local/connections'&&req.method==='POST'){
       const input=JSON.parse(body.toString());
       if(input.type==='openai'){
@@ -104,14 +146,8 @@ http.createServer(async(req,res)=>{
     if(url.pathname==='/api/local/event-library'&&req.method==='POST'){
       try{
         const includeSpoilers=body.length>0&&JSON.parse(body.toString())?.includeSpoilers===true;
-        // Serialize syncs so a simultaneous sync cannot overwrite retained archive data.
-        const previous=eventSync;
-        const pending=(previous??Promise.resolve()).catch(()=>{}).then(
-          ()=>syncPublishedEvents(bucket,data.champions,{includeSpoilers})
-        );
-        eventSync=pending;
-        try{send(res,200,await pending);}
-        finally{if(eventSync===pending)eventSync=null;}
+        const onlyIfStale=body.length>0&&JSON.parse(body.toString())?.onlyIfStale===true;
+        send(res,200,await syncEvents({includeSpoilers,onlyIfStale}));
       }catch(error){
         send(res,502,{error:error.message});
       }

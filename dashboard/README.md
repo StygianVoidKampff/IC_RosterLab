@@ -1,6 +1,6 @@
 # IC Roster Lab dashboard
 
-Buildless, account-scoped HTML/CSS/JavaScript. Run `python scripts/export_dashboard.py` from the parent project, then `python -m http.server 4173 --directory dashboard/dist`. Open http://localhost:4173. No credential or live Byteglow access is required.
+The formation workspace uses React, with source in `src/formation-workspace.jsx`. Run `npm install` and `npm run build:ui` from this directory after editing it. The surrounding account shell and event planner use native JavaScript and share the same account-scoped domain selectors. `npm run build` also rebuilds the workspace. The generated ESM and standalone browser bundles contain no account data or secrets. Run `python scripts/export_dashboard.py` from the parent project to export account data, then `npm run start:local` here. No credential or live Byteglow access is required for the demo.
 
 For a portable local copy, run `python scripts/build_dashboard_standalone.py` and open `private/dashboard.html` in a browser. It embeds the validated non-secret account view and requires no server. Portraits still load from the verified Byteglow URLs. Run selector tests with `node --test dashboard/domain.test.mjs`.
 

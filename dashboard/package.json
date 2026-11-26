@@ -1,11 +1,19 @@
 {
   "name": "ic-roster-lab",
-  "version": "2026.11.15",
+  "version": "2026.11.26",
   "private": true,
   "type": "module",
   "scripts": {
     "start:local": "node --use-env-proxy scripts/local-server.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node --test domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs"
+    "build:ui": "node scripts/build-ui.mjs",
+    "test": "node --test domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs event-library.test.mjs game-server-sync.test.mjs sync-archive.test.mjs champion-reference.test.mjs variant-eligibility.test.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

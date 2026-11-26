@@ -2,6 +2,7 @@
 export const TEAM_ORDER=['The Art','The Acquisition','The King','The Bloodline','The Miners','The Free','Need for Speed','The Small Farm','The Bufferman'];
 export const PURPOSE={ 'The Art':'Artemis DPS', 'The Acquisition':'Rosie DPS', 'The King':'King of Shadows DPS', 'The Bloodline':'Kas DPS · King of Shadows support / tank', 'The Miners':'Gold / favor', 'The Free':'Speed → push → gold / favor', 'Need for Speed':'Speed', 'The Small Farm':'Passive counters / background', 'The Bufferman':'Rust-centered experiment' };
 export const scoped=(data,kind,accountId)=>(data[kind]??[]).filter(r=>r.account_id===accountId);
+export const benchSeats=cards=>Array.from({length:12},(_,index)=>({seat:index+1,cards:cards.filter(card=>card.identity?.seat===index+1)}));
 export const formationVersions=(data,accountId,name)=>scoped(data,'formation_instances',accountId).filter(f=>f.name===name).sort((a,b)=>(b.version??1)-(a.version??1));
 export function currentFormations(data,accountId,selectedId=null){
   const latest=new Map();
@@ -11,6 +12,13 @@ export function currentFormations(data,accountId,selectedId=null){
 }
 export function latestSnapshot(data,accountId){
   return scoped(data,'snapshots',accountId).sort((a,b)=>a.provenance.imported_at.localeCompare(b.provenance.imported_at)).at(-1)??null;
+}
+export function accountRoster(data,accountId){
+  const identities=new Map(data.champions.map(c=>[c.id,c]));
+  return (latestSnapshot(data,accountId)?.champions??[]).filter(c=>c.owned).map(state=>{
+    const identity=identities.get(state.id),gear=state.gear;
+    return {identity,state,name:identity.name,gear,roles:identity.roles??[],options:[],level:gear.length?gear.reduce((sum,g)=>sum+g.item_level,0)/gear.length:null};
+  }).sort((a,b)=>a.identity.seat-b.identity.seat||a.name.localeCompare(b.name));
 }
 export function teamView(data,accountId,name,choices={},instanceId=null){
   const versions=formationVersions(data,accountId,name);
