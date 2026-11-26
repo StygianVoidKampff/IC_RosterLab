@@ -1,0 +1,129 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createWorker} from '../worker/index.mjs';
+import {saveFormationVersion,saveFormationBenchmark} from '../local/formation-store.mjs';
+import {savedEvents,syncPublishedEvents} from '../local/event-library.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
+fs.mkdirSync(privateDir,{recursive:true});
+const data=JSON.parse(fs.readFileSync(path.join(root,'private/project.json'),'utf8'));
+const port=Number(process.env.IC_ROSTER_PORT??4176);
+const localHost=`127.0.0.1:${port}`;
+const localOrigin=`http://${localHost}`;
+const inCodespaces=process.env.CODESPACES==='true';
+const {CODESPACE_NAME:codespaceName,GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:forwardingDomain}=process.env;
+if(inCodespaces&&(!/^[a-z0-9][a-z0-9-]*$/i.test(codespaceName??'')||
+  !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(forwardingDomain??''))){
+  throw Error('Codespaces forwarding metadata is missing or invalid.');
+}
+const forwardedHost=inCodespaces?`${codespaceName}-${port}.${forwardingDomain}`:null;
+const forwardedOrigin=forwardedHost?`https://${forwardedHost}`:null;
+const token=crypto.randomBytes(32).toString('hex');
+const sessionCookie=`ic_local=${token}; HttpOnly; SameSite=Strict; Path=/${inCodespaces?'; Secure':''}`;
+const vaultFile=path.join(privateDir,'game-connections.json'),envFile=path.join(root,'.env.local');
+function apiKey(){if(inCodespaces)return '';const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';const line=text.split(/\r?\n/).find(l=>/^OPENAI_API_KEY=/.test(l));return line?line.slice(15).trim().replace(/^['"]|['"]$/g,''):process.env.OPENAI_API_KEY??'';}
+const bucket={async get(key){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json');if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,'utf8'));return {etag:value.etag,json:async()=>JSON.parse(value.text)};},async put(key,text,options={}){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json'),previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;if(options.onlyIf instanceof Headers&&previous)return null;if(options.onlyIf?.etagMatches&&options.onlyIf.etagMatches!==previous?.etag)return null;const etag=crypto.createHash('sha256').update(text).digest('hex');fs.writeFileSync(file+'.tmp',JSON.stringify({etag,text}));fs.renameSync(file+'.tmp',file);return {etag};}};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json'};
+const assets={};for(const name of ['index.html','styles.css','app.js','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-budget.mjs','oracle-facts.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
+assets['/dragon-ornament.webp']={body:fs.readFileSync(path.join(dist,'dragon-ornament.webp')),type:'image/webp'};
+assets['/data.json']={body:JSON.stringify(data),type:'application/json'};
+if(!inCodespaces)assets['/index.html'].body=assets['/index.html'].body.replace('<label for="account">','<a href="/settings" class="quiet">Connections</a><label for="account">');
+assets['/oracle-ui.mjs'].body=assets['/oracle-ui.mjs'].body.replaceAll('Saved to this signed-in account’s cloud journal.','Saved on this computer for the selected game account.').replaceAll('ChatGPT sign-in identifies you; this Oracle uses the Site’s API project.','Local app · credentials stay on this computer. Oracle requests use your OpenAI API project.');
+const worker=createWorker(assets,data);
+let eventSync;
+function send(res,status,value,type='application/json'){res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Set-Cookie':sessionCookie});res.end(type.startsWith('application/json')?JSON.stringify(value):value);}
+function gameStatus(){const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};return data.accounts.map(a=>({id:a.id,label:a.label,platform:a.platform,connected:!!v[a.id]}));}
+async function protectGameCredentials(value){
+  if(process.platform!=='win32')throw Error('Local game credential storage currently requires Windows protection.');
+  return new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString -String $v -AsPlainText -Force; ConvertFrom-SecureString -SecureString $s"],{windowsHide:true,stdio:['pipe','pipe','pipe']});let encrypted='';child.stdout.on('data',c=>encrypted+=c);child.stderr.resume();child.on('error',()=>reject(Error('Windows credential protection unavailable.')));child.on('close',code=>code===0&&encrypted.trim()?resolve(encrypted.trim()):reject(Error('Could not protect local credentials.')));child.stdin.end(JSON.stringify(value));});
+}
+function updateSavedData(project){
+  data.test_runs=project.test_runs;
+  data.formation_instances=project.formation_instances;assets['/data.json'].body=JSON.stringify(data);
+  // Keep the portable dashboard export in step with the canonical saved records.
+  const publicFields=['schema_version','accounts','data_sources','champions','snapshots','formation_templates','formation_instances','test_runs','conclusions','recommendations','plans','workflows'];
+  try{fs.writeFileSync(path.join(dist,'data.json'),JSON.stringify(Object.fromEntries(publicFields.map(k=>[k,data[k]]))));}catch{ /* Canonical save succeeded; exports can be regenerated. */ }
+}
+http.createServer(async(req,res)=>{
+  try{
+    const host=req.headers.host;
+    const forwarded=Boolean(forwardedHost&&(
+      host===forwardedHost||req.headers['x-forwarded-host']===forwardedHost||req.headers.origin===forwardedOrigin
+    ));
+    if(host!==localHost&&!(inCodespaces&&host===`localhost:${port}`)&&host!==forwardedHost){
+      send(res,403,{error:'Host is not configured for this app.'});return;
+    }
+    const origin=forwarded?forwardedOrigin:localOrigin;
+    if(req.method==='POST'&&(req.headers.origin!==origin||!String(req.headers.cookie??'').split(';').some(c=>c.trim()===`ic_local=${token}`))){send(res,403,{error:'Open the app before making changes.'});return;}
+    const url=new URL(req.url,origin);
+    if(inCodespaces&&(url.pathname==='/settings'||url.pathname==='/api/local/connections')){
+      send(res,404,{error:'Connections are available in the desktop setup.'});return;
+    }
+    if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
+    if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!apiKey(),accounts:gameStatus()});return;}
+    const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/connections'&&req.method==='POST'){
+      const input=JSON.parse(body.toString());
+      if(input.type==='openai'){
+        if(typeof input.api_key!=='string'||!/^sk-[A-Za-z0-9_-]+$/.test(input.api_key))throw Error('Enter a valid API key.');
+        const previous=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
+        const lines=previous.split(/\r?\n/).filter(l=>!/^OPENAI_API_KEY=/.test(l));lines.push('OPENAI_API_KEY='+input.api_key);fs.writeFileSync(envFile,lines.join('\n')+'\n',{mode:0o600});
+      }else if(input.type==='game'){
+        if(!data.accounts.some(a=>a.id===input.account_id))throw Error('Unknown account.');
+        if(typeof input.user_id!=='string'||typeof input.hash!=='string'||!input.user_id.trim()||!input.hash.trim()||input.user_id.length>200||input.hash.length>1000)throw Error('Enter the account userId and hash.');
+        const encrypted=await protectGameCredentials({user_id:input.user_id.trim(),hash:input.hash.trim()});
+        const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};v[input.account_id]=encrypted;fs.writeFileSync(vaultFile,JSON.stringify(v),{mode:0o600});
+      }else if(input.type==='disconnect_game'){
+        const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};delete v[input.account_id];fs.writeFileSync(vaultFile,JSON.stringify(v));
+      }else throw Error('Unknown connection type.');
+      send(res,200,{saved:true});return;
+    }
+    if(url.pathname==='/api/local/formations'&&req.method==='POST'){
+      try{
+        const {saved,project}=saveFormationVersion(path.join(root,'private/project.json'),JSON.parse(body.toString()));
+        updateSavedData(project);
+        send(res,200,{formation:saved});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'The formation could not be saved. Your previous versions are unchanged.'});}
+      return;
+    }
+    if(url.pathname==='/api/local/benchmarks'&&req.method==='POST'){
+      try{
+        const {saved,project}=saveFormationBenchmark(path.join(root,'private/project.json'),JSON.parse(body.toString()));
+        updateSavedData(project);
+        send(res,200,{benchmark:saved});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not save the benchmark.'});}
+      return;
+    }
+    if(url.pathname==='/api/local/event-library'&&req.method==='GET'){
+      send(res,200,await savedEvents(bucket));return;
+    }
+    if(url.pathname==='/api/local/event-library'&&req.method==='POST'){
+      try{
+        const includeSpoilers=body.length>0&&JSON.parse(body.toString())?.includeSpoilers===true;
+        // Serialize syncs so a simultaneous sync cannot overwrite retained archive data.
+        const previous=eventSync;
+        const pending=(previous??Promise.resolve()).catch(()=>{}).then(
+          ()=>syncPublishedEvents(bucket,data.champions,{includeSpoilers})
+        );
+        eventSync=pending;
+        try{send(res,200,await pending);}
+        finally{if(eventSync===pending)eventSync=null;}
+      }catch(error){
+        send(res,502,{error:error.message});
+      }
+      return;
+    }
+    if(url.pathname.startsWith('/api/local/')){send(res,404,{error:'Not found'});return;}
+    const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value&&name!=='oai-authenticated-user-id')headers.set(name,String(value));headers.set('oai-authenticated-user-id','local-player');
+    const response=await worker.fetch(new Request(url,{method:req.method,headers,...(body.length?{body}: {})}),{OPENAI_API_KEY:apiKey(),BUCKET:bucket});
+    res.writeHead(response.status,{...Object.fromEntries(response.headers),'Set-Cookie':sessionCookie});res.end(Buffer.from(await response.arrayBuffer()));
+  }catch(error){const allowed=['Enter a valid API key.','Unknown account.','Enter the account userId and hash.','Unknown connection type.','Windows credential protection unavailable.','Could not protect local credentials.','Local game credential storage currently requires Windows protection.'];send(res,400,{error:allowed.includes(error.message)?error.message:'Local request failed. Check the entered values.'});}
+}).listen(port,'127.0.0.1',()=>{
+  console.log(`IC Roster Lab: ${forwardedOrigin??localOrigin}`);
+  if(inCodespaces)console.log('Open port 4176 from the Ports tab and keep its visibility Private.');
+  else console.log(`Connections: ${localOrigin}/settings`);
+});

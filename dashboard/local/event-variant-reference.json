@@ -1,0 +1,162 @@
+{
+  "Gromma": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Gromma)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Respectful Restraint",
+        "rules": "Ultimates are disabled. Attacks with a cooldown of 5 seconds or less take 3 seconds longer."
+      },
+      {
+        "number": 2,
+        "name": "The Relentless Undead",
+        "rules": "Undead have double health and return at full health after a 10-second stun."
+      },
+      {
+        "number": 3,
+        "name": "A Grand Nandventure",
+        "rules": "Gromma is required, attacks 2 seconds faster, and deals four times her usual damage."
+      }
+    ]
+  },
+  "Vlahnya": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Vlahnya)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Inevitable Betrayal",
+        "rules": "Two skeletons occupy slots and reduce party damage while alive."
+      },
+      {
+        "number": 2,
+        "name": "Siren's Song",
+        "rules": "A duplicate stuns the party in each area. Vlahnya must hit it before the rest of the party can damage it."
+      },
+      {
+        "number": 3,
+        "name": "Undead Legends",
+        "rules": "Additional bosses appear in boss areas."
+      }
+    ]
+  },
+  "Sentry": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Sentry)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Strike While It's Hot",
+        "rules": "Enemies become more resistant the longer they survive, except armor- and hits-based enemies."
+      },
+      {
+        "number": 2,
+        "name": "Ride-Along",
+        "rules": "Sentry occupies a fixed slot and two villagers take up two more."
+      },
+      {
+        "number": 3,
+        "name": "Tempered Foes",
+        "rules": "Nonlethal hits make enemies faster and stronger, and restore some of their missing health."
+      }
+    ]
+  },
+  "Widdle": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Widdle)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Dhampiric Nature",
+        "rules": "Widdle occupies a fixed slot. Undead move faster and hit harder, and gold find drops by 99%."
+      },
+      {
+        "number": 2,
+        "name": "Strahd's Test",
+        "rules": "Each boss area adds another undead boss."
+      },
+      {
+        "number": 3,
+        "name": "A Widdle of This, A Widdle of That",
+        "rules": "Widdle occupies a fixed slot and a rat takes another. Champions outside Heroes of the Planes have 5 seconds added to their attack cooldown."
+      }
+    ]
+  },
+  "Lazaapz": {
+    "source": "https://idlechampions.fandom.com/wiki/Brightly_into_Darkness_(Lazaapz)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Lolth's Army",
+        "rules": "Extra drow spawn. Each drow kill increases the damage and speed of the remaining drow."
+      },
+      {
+        "number": 2,
+        "name": "I Got This...",
+        "rules": "Lazaapz and champions with INT 14 or lower are eligible."
+      },
+      {
+        "number": 3,
+        "name": "Short Force Leader",
+        "rules": "Lazaapz occupies a fixed slot. Ogre Battering Rams boost enemy speed and damage. Champions two columns behind her or closer are part of her posse."
+      }
+    ]
+  },
+  "Virgil": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Virgil)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Eye of the Storm",
+        "rules": "Virgil is fixed in place. Damage only comes from champions adjacent to him."
+      },
+      {
+        "number": 2,
+        "name": "An Inseparable Bond",
+        "rules": "Virgil is required. Other slots are restricted to WIS 12 or higher, subject to Kent and Virgil\u2019s eligibility link."
+      },
+      {
+        "number": 3,
+        "name": "Freak Weather Conditions",
+        "rules": "Virgil is required. Weather changes every five areas and can slow attacks, stun and damage champions, or suppress ranged damage."
+      }
+    ]
+  },
+  "Minthara": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Minthara)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Ex-True Soul of the Absolute",
+        "rules": "Minthara is required. Only Evil or Neutral champions are eligible."
+      },
+      {
+        "number": 2,
+        "name": "Moonrise Escape",
+        "rules": "Minthara is the only eligible tank. Each wave adds an armored Zealot."
+      },
+      {
+        "number": 3,
+        "name": "Brand Value",
+        "rules": "Minthara is required with Soul Branding available. Normal attacks deal 1 damage to enemies without a debuff."
+      }
+    ]
+  },
+  "Skylla": {
+    "source": "https://idlechampions.fandom.com/wiki/The_Crypt_of_Legends_(Skylla)",
+    "variants": [
+      {
+        "number": 1,
+        "name": "Whispers of the Warlock",
+        "rules": "Skylla is required. Only she and champions affected by Whispers of Baba Yaga can deal damage."
+      },
+      {
+        "number": 2,
+        "name": "Nocturli",
+        "rules": "Skylla and two constructs occupy slots. Past area 50, undebuffed enemies take 1 damage from normal attacks."
+      },
+      {
+        "number": 3,
+        "name": "Twist of Fate",
+        "rules": "Skylla is required. Eligibility is limited to Debuff champions, Evil champions, or champions with a qualifying gap in the ability scores she swaps."
+      }
+    ]
+  }
+}

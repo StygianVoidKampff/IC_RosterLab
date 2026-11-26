@@ -1,0 +1,11 @@
+{
+  "name": "ic-roster-lab",
+  "version": "2026.11.15",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start:local": "node --use-env-proxy scripts/local-server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs"
+  }
+}

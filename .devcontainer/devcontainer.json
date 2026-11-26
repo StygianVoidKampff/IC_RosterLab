@@ -1,0 +1,19 @@
+{
+  "name": "IC Roster Lab",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    }
+  },
+  "forwardPorts": [
+    4176
+  ],
+  "portsAttributes": {
+    "4176": {
+      "label": "IC Roster Lab",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "mkdir -p private && cp -n examples/project.json private/project.json && python scripts/export_dashboard.py"
+}

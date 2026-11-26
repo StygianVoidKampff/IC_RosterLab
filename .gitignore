@@ -1,0 +1,18 @@
+node_modules/
+private/
+.env
+.env.*
+!.env.example
+*.credentials.json
+__pycache__/
+dashboard-deploy.tar.gz
+# Local account exports and reference media are not public fixtures.
+sources/
+/byteglow-*.json
+/byteglow-*.png
+/idle-champions-canonical.json
+
+# Machine-specific hosting configuration and generated dashboard output.
+.openai/
+/dashboard/dist/data.json
+/dashboard/dist/server/

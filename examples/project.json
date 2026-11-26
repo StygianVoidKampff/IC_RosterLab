@@ -1,0 +1,279 @@
+{
+  "schema_version": 2,
+  "profiles": [
+    {
+      "id": "player",
+      "label": "Demo player"
+    }
+  ],
+  "accounts": [
+    {
+      "id": "steam",
+      "profile_id": "player",
+      "platform": "Steam",
+      "label": "Steam demo",
+      "source_account_ref": null,
+      "last_synced_at": null,
+      "optimization_status": "not_started"
+    },
+    {
+      "id": "epic",
+      "profile_id": "player",
+      "platform": "Epic",
+      "label": "Epic demo",
+      "source_account_ref": null,
+      "last_synced_at": null,
+      "optimization_status": "not_started"
+    }
+  ],
+  "data_sources": [
+    {
+      "id": "byteglow",
+      "name": "Byteglow",
+      "website": "https://ic.byteglow.com",
+      "credit": "Account data powered by Byteglow"
+    },
+    {
+      "id": "demo",
+      "name": "Synthetic demo",
+      "website": "",
+      "credit": "Example data only"
+    }
+  ],
+  "champions": [
+    {
+      "id": 1,
+      "name": "Demo striker",
+      "seat": 1,
+      "roles": null,
+      "portrait_url": null,
+      "source_id": "demo"
+    },
+    {
+      "id": 2,
+      "name": "Demo support",
+      "seat": 2,
+      "roles": null,
+      "portrait_url": null,
+      "source_id": "demo"
+    },
+    {
+      "id": 3,
+      "name": "Demo defender",
+      "seat": 3,
+      "roles": null,
+      "portrait_url": null,
+      "source_id": "demo"
+    }
+  ],
+  "snapshots": [
+    {
+      "id": "demo-snapshot",
+      "account_id": "steam",
+      "provenance": {
+        "source_id": "demo",
+        "ownership_synced_at": null,
+        "gear_synced_at": null,
+        "legendaries_synced_at": null,
+        "imported_at": "2026-01-01T00:00:00Z",
+        "import_method": "synthetic_example"
+      },
+      "champions": [
+        {
+          "id": 1,
+          "owned": true,
+          "gear": [
+            {
+              "slot": 1,
+              "item_level": 11,
+              "legendary": null
+            },
+            {
+              "slot": 2,
+              "item_level": 12,
+              "legendary": null
+            },
+            {
+              "slot": 3,
+              "item_level": 13,
+              "legendary": null
+            },
+            {
+              "slot": 4,
+              "item_level": 14,
+              "legendary": null
+            },
+            {
+              "slot": 5,
+              "item_level": 15,
+              "legendary": null
+            },
+            {
+              "slot": 6,
+              "item_level": 16,
+              "legendary": null
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "owned": true,
+          "gear": [
+            {
+              "slot": 1,
+              "item_level": 21,
+              "legendary": null
+            },
+            {
+              "slot": 2,
+              "item_level": 22,
+              "legendary": null
+            },
+            {
+              "slot": 3,
+              "item_level": 23,
+              "legendary": null
+            },
+            {
+              "slot": 4,
+              "item_level": 24,
+              "legendary": null
+            },
+            {
+              "slot": 5,
+              "item_level": 25,
+              "legendary": null
+            },
+            {
+              "slot": 6,
+              "item_level": 26,
+              "legendary": null
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "owned": true,
+          "gear": [
+            {
+              "slot": 1,
+              "item_level": 31,
+              "legendary": null
+            },
+            {
+              "slot": 2,
+              "item_level": 32,
+              "legendary": null
+            },
+            {
+              "slot": 3,
+              "item_level": 33,
+              "legendary": null
+            },
+            {
+              "slot": 4,
+              "item_level": 34,
+              "legendary": null
+            },
+            {
+              "slot": 5,
+              "item_level": 35,
+              "legendary": null
+            },
+            {
+              "slot": 6,
+              "item_level": 36,
+              "legendary": null
+            }
+          ]
+        }
+      ],
+      "resources": {
+        "scales": null,
+        "reforge_cost": null,
+        "source_id": "demo",
+        "observed_at": null
+      }
+    }
+  ],
+  "formation_templates": [
+    {
+      "id": "template",
+      "name": "The Art",
+      "recipe": {
+        "choice_groups": [
+          {
+            "options": [
+              "Demo striker"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo support"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo defender"
+            ],
+            "optional": false
+          }
+        ],
+        "dps": "Demo striker",
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [
+          "Synthetic lineup for trying the dashboard."
+        ],
+        "passive_counter_flex": []
+      }
+    }
+  ],
+  "formation_instances": [
+    {
+      "id": "formation",
+      "account_id": "steam",
+      "template_id": "template",
+      "name": "The Art",
+      "recipe": {
+        "choice_groups": [
+          {
+            "options": [
+              "Demo striker"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo support"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo defender"
+            ],
+            "optional": false
+          }
+        ],
+        "dps": "Demo striker",
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [
+          "Synthetic lineup for trying the dashboard."
+        ],
+        "passive_counter_flex": []
+      },
+      "status": "untested"
+    }
+  ],
+  "test_runs": [],
+  "conclusions": [],
+  "recommendations": [],
+  "plans": [],
+  "workflows": []
+}

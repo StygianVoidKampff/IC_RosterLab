@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "IC Roster Lab — Google answer connector",
+  "version": "0.1.0",
+  "description": "Send Oracle questions to Google and return rendered AI Overview/AI Mode answers to the local roster app. No model API.",
+  "permissions": ["storage"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [
+    {"matches": ["http://127.0.0.1/*"], "js": ["app-bridge.js"], "run_at": "document_idle"},
+    {"matches": ["https://www.google.com/search*", "https://www.google.com/aimode*"], "js": ["google-dom.js", "google-page.js"], "run_at": "document_idle"}
+  ]
+}
