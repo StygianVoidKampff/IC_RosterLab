@@ -1,4 +1,4 @@
-import {renderFormationWorkspace,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility} from './formation-workspace.mjs';
+import {renderFormationWorkspace,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility} from './formation-workspace.mjs';
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
 import {TEAM_ORDER,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
@@ -82,14 +82,18 @@ function render(){
   $('#lab-mode').hidden=state.mode!=='lab';
   $('#champion-reference').hidden=state.mode!=='champions';
   $('#variant-eligibility').hidden=state.mode!=='eligibility';
+  $('#event-plan').hidden=state.mode!=='event-plan';
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.labMode===state.mode)));
+  if(state.mode==='event-plan'){
+    renderEventPlan($('#event-plan'),{data,accountId:state.account,onEligibility:(event,champion,number)=>{state.eligibilityTarget={eventId:event.id,championName:champion.name,variantNumber:number};state.mode='eligibility';render();}});return;
+  }
   if(state.mode==='champions'){
     renderChampionReference($('#champion-reference'),{data,accountId:state.account});
     return;
   }
   if(state.mode==='eligibility'){
     const selected=teamView(data,state.account,state.team,selectedChoices(),selectedVersionId());
-    renderVariantEligibility($('#variant-eligibility'),{data,accountId:state.account,squad:{name:state.team,cards:selected.cards}});
+    renderVariantEligibility($('#variant-eligibility'),{data,accountId:state.account,initialSelection:state.eligibilityTarget,squad:{name:state.team,cards:selected.cards}});
     return;
   }
 

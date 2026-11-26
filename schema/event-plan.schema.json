@@ -1,0 +1,138 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "account_id": {
+      "type": "string"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "edition": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decisions": {
+      "type": "object",
+      "maxProperties": 100,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "marking": {
+            "type": "string",
+            "enum": [
+              "Unplanned",
+              "New Champ",
+              "Slot 1",
+              "Slot 2",
+              "Slot 3",
+              "Slot 4",
+              "Flex Slot",
+              "Platinum Buy",
+              "Future",
+              "Parked",
+              "Meh"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "variants": {
+            "type": "object",
+            "properties": {
+              "1": {
+                "type": "object",
+                "properties": {
+                  "formation_instance_id": {
+                    "type": "string"
+                  },
+                  "snapshot_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "formation_instance_id",
+                  "snapshot_id"
+                ],
+                "additionalProperties": false
+              },
+              "2": {
+                "type": "object",
+                "properties": {
+                  "formation_instance_id": {
+                    "type": "string"
+                  },
+                  "snapshot_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "formation_instance_id",
+                  "snapshot_id"
+                ],
+                "additionalProperties": false
+              },
+              "3": {
+                "type": "object",
+                "properties": {
+                  "formation_instance_id": {
+                    "type": "string"
+                  },
+                  "snapshot_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "formation_instance_id",
+                  "snapshot_id"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "marking",
+          "note",
+          "variants"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "account_id",
+    "event_id",
+    "edition",
+    "revision",
+    "updated_at",
+    "decisions"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IC Roster Lab account event plan v1",
+  "description": "Local account/annual event planning decisions. Server validation also enforces numbered-slot uniqueness, event champion membership and account-scoped formation/snapshot references."
+}

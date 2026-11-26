@@ -1,6 +1,18 @@
 # Event planner design proposal
 
-Status: design only, 2026-11-26. Do not implement until the design is agreed.
+Status: Event desk implementation on `feature/event-selection-planner`, approved 2026-11-26. Pick board remains an alternative design.
+
+## First implementation
+
+The **Event plan** workspace provides all markings, a four-slot summary, ownership and item levels, a three-variant squad matrix, short notes and links into the existing eligibility workspace. Decisions start Unplanned; the mockup's sample picks are not imported. New Champ remains an editable marking in this first iteration.
+
+Changes autosave after a short pause. Saves are serialized and use revision checks; another tab's edits cannot be overwritten silently. Pending edits have a browser-local recovery draft and an unload warning. Save errors expose Retry and Reload saved plan controls. Reloading asks before discarding a pending draft. Switching account/event flushes pending changes to their original scope.
+
+Plans are stored atomically under ignored `private/event-plans/`, keyed by local account UUID and annual event edition. Preview and published event IDs for the same named event/year resolve to the same plan; different editions remain separate. See `schema/event-plan.schema.json`. The canonical account model and old paused Event Journal are unchanged. No AI or Oracle requests are used.
+
+Per-variant choices pin a formation instance UUID/version and the snapshot used when chosen. Older pinned versions remain visible after a new lineup version is saved. Scores are recalculated from the latest account snapshot, with a Roster rechecked note when appropriate. Required event champions and per-champion blocked/review/feat changes remain visible through cell tooltips and expanded rules.
+
+The full planner currently requires the local server (including Codespaces). A portable standalone dashboard cannot load/save these server-backed plans. Event sync preserves decisions because planning storage is separate from public event references.
 
 ## Purpose
 

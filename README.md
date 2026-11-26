@@ -12,7 +12,9 @@ For direct roster updates, open **Settings**, select Steam or Epic, save that ac
 
 **Eligibility** mode compares saved event variants with the selected account's champions. It groups results by bench seat and separates passes, blocks and review cases for supported hard entry restrictions. A horizontal squad overview compares the latest saved lineups. Owned stat/alignment feats and available slots are checked, with required feat changes flagged. Missing rules and unsupported clauses remain review cases. Position/damage rules and special champion bypasses require manual formation review. See [eligibility coverage](docs/variant-eligibility.md). The selected formation is highlighted without inheriting its benchmark as proof of variant completion.
 
-Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer. The expanded [event selection planner](docs/event-planner-design.md) remains a design proposal, not an implemented feature.
+Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer.
+
+**Event plan** provides quick markings for every event champion, four numbered picks, planning notes, and saved squad choices for each of the three variants. Decisions autosave locally per account/event edition and survive event sync. Squad versions are pinned; eligibility and required feat changes are rechecked against the current account roster. See the [event planner design and behavior](docs/event-planner-design.md). This feature uses no AI calls and does not reactivate the paused Event Journal or DM Oracle.
 
 ## Run the demo
 

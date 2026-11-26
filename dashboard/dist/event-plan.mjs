@@ -1,0 +1,45 @@
+import {currentFormations,teamView,latestSnapshot,TEAM_ORDER} from './domain.mjs';
+import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from './variant-eligibility.mjs';
+
+export const EVENT_MARKINGS=['Unplanned','New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh'];
+const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export const eventChampionKey=champion=>({tanthalashalfelven:'tanis',talinuran:'talin',barrowinundurr:'barrowin',gazricknomrad:'gazrick'}[fold(champion.name)]??fold(champion.name));
+export const eventEdition=event=>`${fold(event.name)}-${String(event.start).slice(0,4)}`;
+export const emptyEventPlan=(accountId,event)=>({schema_version:1,account_id:accountId,event_id:event.id,edition:eventEdition(event),revision:0,updated_at:null,decisions:{}});
+export function markEventChampion(decisions,key,marking){
+  const next=structuredClone(decisions),old=next[key]?.marking??'Unplanned';
+  if(/^Slot [1-4]$/.test(marking)){
+    const occupied=Object.keys(next).find(k=>k!==key&&next[k].marking===marking);
+    if(occupied)next[occupied].marking=/^Slot [1-4]$/.test(old)?old:'Unplanned';
+  }
+  next[key]={note:'',variants:{},...next[key],marking};
+  return next;
+}
+
+export function compareEventSquads(data,accountId,eventChampion,champions,decision={}){
+  const snapshot=latestSnapshot(data,accountId),states=new Map((snapshot?.champions??[]).map(c=>[c.id,c]));
+  const owned=new Set([...states.values()].filter(c=>c.owned).map(c=>c.id)),main=findEventChampion(champions,eventChampion.name);
+  const formations=currentFormations(data,accountId);
+  for(const pin of Object.values(decision.variants??{})){
+    const saved=data.formation_instances.find(f=>f.id===pin.formation_instance_id&&f.account_id===accountId);
+    if(saved&&!formations.some(f=>f.id===saved.id))formations.push(saved);
+  }
+  const variants=[1,2,3].map(number=>{
+    const variant=eventChampion.variants?.find(v=>v.number===number),rules=variantRuleSet(eventChampion.name,variant);
+    const evaluated=new Map(champions.map(champion=>[champion.id,evaluateVariant({...champion,accountFeats:states.get(champion.id)?.feats},rules,main)]));
+    return {number,name:variant?.name??'Rules unavailable',text:variant?.rules??'',rules,squads:formations.map(f=>{
+      const cards=teamView(data,accountId,f.name,{},f.id).cards;
+      return {id:f.id,name:f.name,version:f.version??1,...squadEligibility(cards,evaluated,owned),needsMain:rules.required&&!cards.some(c=>c.identity?.id===main?.id),mainOwned:!!main&&owned.has(main.id),notes:cards.flatMap(c=>{
+        if(c.identity&&!owned.has(c.identity.id))return [`${c.name}: Not owned on this account.`];
+        const result=evaluated.get(c.identity?.id);
+        return result&&(result.featRequired||result.status!=='pass')?[`${c.name}: ${result.reason}`]:[];
+      })};
+    })};
+  });
+  const ranked=[...formations].sort((a,b)=>{
+    const score=f=>Math.min(...variants.map(v=>v.squads.find(s=>s.id===f.id)?.percent??-1));
+    const order=f=>TEAM_ORDER.includes(f.name)?TEAM_ORDER.indexOf(f.name):TEAM_ORDER.length;
+    return score(b)-score(a)||order(a)-order(b)||(b.version??1)-(a.version??1);
+  });
+  return {variants,formations:ranked,main,state:states.get(main?.id),snapshot};
+}

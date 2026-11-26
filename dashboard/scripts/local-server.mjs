@@ -10,6 +10,7 @@ import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {archiveGameSync} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
+import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
 fs.mkdirSync(privateDir,{recursive:true});
@@ -86,6 +87,16 @@ http.createServer(async(req,res)=>{
       try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/event-plans'&&(req.method==='GET'||req.method==='POST')){
+      try{
+        const input=req.method==='POST'?JSON.parse(body.toString()):Object.fromEntries(url.searchParams);
+        const library=await savedEvents(bucket),event=library.events.find(e=>e.id===input.event_id);
+        if(!event){send(res,404,{error:'This event is not in the saved library. Sync events and retry.'});return;}
+        const directory=path.join(root,'private/event-plans');
+        send(res,200,req.method==='POST'?saveEventPlan(directory,data,event,input):readEventPlan(directory,data,input.account_id,event));
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not save or load this event plan. Your saved decisions are unchanged.'});}
+      return;
+    }
     if(url.pathname==='/api/local/sync-roster'&&req.method==='POST'){
       if(inCodespaces){send(res,404,{error:'Saved account syncing is available in the local Windows setup.'});return;}
       const input=JSON.parse(body.toString());

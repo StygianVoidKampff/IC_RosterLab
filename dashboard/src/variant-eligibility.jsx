@@ -3,9 +3,10 @@ import {latestSnapshot,currentFormations,teamView,TEAM_ORDER} from './domain.mjs
 import {defaultEventId} from '../dist/event-planner.mjs';
 import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from '../dist/variant-eligibility.mjs';
 const labels={pass:'Passes checked rules',review:'Needs review',blocked:'Blocked by checked rules'};
-export function VariantEligibility({data,accountId,squad}){
+export function VariantEligibility({data,accountId,squad,initialSelection}){
   const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[error,setError]=useState(''),[eventId,setEventId]=useState(''),[eventChamp,setEventChamp]=useState(''),[variantNumber,setVariantNumber]=useState(1),[ownedOnly,setOwnedOnly]=useState(true),[filter,setFilter]=useState('available'),[query,setQuery]=useState('');
   const [selectedSquad,setSelectedSquad]=useState('');
+  useEffect(()=>{if(initialSelection){setEventId(initialSelection.eventId);setEventChamp(initialSelection.championName);setVariantNumber(initialSelection.variantNumber);}},[initialSelection]);
   const account=data.accounts.find(a=>a.id===accountId);
   async function load(){setError('');try{
     const responses=await Promise.all([fetch('/api/local/event-library'),fetch('/api/local/champion-reference')]);

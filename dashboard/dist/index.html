@@ -11,7 +11,7 @@
   <div class="shell">
     <header class="topbar">
       <div class="identity"><span class="mark" aria-hidden="true">◈</span><div><span class="brand">IC Roster Lab</span><span class="game">Idle Champions</span></div></div>
-      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true">Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false">Champions</button><button type="button" data-lab-mode="eligibility" aria-pressed="false">Eligibility</button></nav>
+      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true">Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false">Champions</button><button type="button" data-lab-mode="eligibility" aria-pressed="false">Eligibility</button><button type="button" data-lab-mode="event-plan" aria-pressed="false">Event plan</button></nav>
       <span class="dragon-ornament" aria-hidden="true"></span>
       <div class="account-controls"><label for="account">Account</label><select id="account" aria-label="Game account"></select>
         <button id="roster-refresh" class="header-icon-button" type="button" aria-label="Sync selected account roster" title="Refresh roster from game servers" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.1 8a7.5 7.5 0 0 1 12.4-3L20 8M4 16l2.5 3A7.5 7.5 0 0 0 18.9 16"/></svg></button>
@@ -62,6 +62,7 @@
     </div>
     <div id="champion-reference" hidden></div>
     <div id="variant-eligibility" hidden></div>
+    <div id="event-plan" hidden></div>
     <lab-footer></lab-footer>
   </div>
   <script type="module" src="app.js"></script>

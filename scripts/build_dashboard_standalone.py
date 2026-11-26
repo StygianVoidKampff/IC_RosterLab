@@ -25,7 +25,7 @@ def main():
     vendor=re.sub(r'export\s*\{[^}]+\}\s*;?',f'return {lexer_name};',vendor)
     domain='const lexer=(()=>{'+vendor+'\n})();\n'+'\n'.join(strip((dist/name).read_text(encoding='utf-8')) for name in ['feature-state.mjs','domain.mjs','oracle-context.mjs','markdown-view.mjs','google-handoff.mjs','oracle-ui.mjs','variant-restrictions.mjs','event-planner.mjs'])
     workspace=(dist/'formation-workspace.global.js').read_text(encoding='utf-8')
-    domain+='\n'+workspace+'\nconst {renderFormationWorkspace,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility}=RosterWorkspace;'
+    domain+='\n'+workspace+'\nconst {renderFormationWorkspace,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility}=RosterWorkspace;'
     domain+='\n'+(dist/'credits-footer.mjs').read_text(encoding='utf-8')
     app=strip((dist/'app.js').read_text(encoding='utf-8'))
     app=app.replace("const response=await fetch('./data.json');if(!response.ok)throw new Error('data unavailable');data=await response.json();", "data=JSON.parse(document.querySelector('#project-data').textContent);")

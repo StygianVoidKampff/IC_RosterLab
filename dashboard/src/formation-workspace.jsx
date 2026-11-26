@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChampionReference} from './champion-reference.jsx';
 import {VariantEligibility} from './variant-eligibility.jsx';
+import {EventPlan} from './event-plan.jsx';
 import {teamView,manualBenchmark,benchmark,portraitUrl,benchmarkLabels,benchSeats,accountRoster} from './domain.mjs';
 
 const roots=new WeakMap();
@@ -18,7 +19,11 @@ export function renderChampionReference(container,props){
 }
 export function renderVariantEligibility(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
-  roots.get(container).render(<VariantEligibility {...props}/>);
+  roots.get(container).render(<VariantEligibility key={props.accountId} {...props}/>);
+}
+export function renderEventPlan(container,props){
+  if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
+  roots.get(container).render(<EventPlan key={props.accountId} {...props}/>);
 }
 
 export function renderAccountRoster(container,props){

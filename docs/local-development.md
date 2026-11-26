@@ -1,5 +1,7 @@
 # Local IC Roster Lab
 
+Event selection plans use `/api/local/event-plans` and ignored `private/event-plans/`. GET loads an account/event plan; POST requires the normal local session and Origin checks plus the expected revision. Writes validate event champion keys, marking values, unique numbered slots, and formation/snapshot account ownership. Filenames are hashes of account UUID and annual event edition, so preview promotion keeps decisions while different years/accounts remain isolated. Pending browser drafts are scoped the same way. This storage is separate from the paused Event Journal and raw sync archives.
+
 Development now runs locally. No new Site publication is performed by the local server. The previous owner-private Site remains an older, separate copy.
 
 Run `npm run start:local` in `dashboard`, or `node --use-env-proxy dashboard/scripts/local-server.mjs` from the project root. Open http://127.0.0.1:4176. The server binds only to loopback and checks Host and POST Origin. A same-site HttpOnly random session cookie protects local writes. It ignores client-supplied identity headers and provides its own local identity to the existing account-scoped domain service.
