@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {EVENT_MARKINGS,eventChampionKey,eventEdition,emptyEventPlan} from '../dist/event-plan.mjs';
+import {EVENT_MARKINGS,eventChampionKey,eventEdition,emptyEventPlan,isEventPick} from '../dist/event-plan.mjs';
 const reject=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k));
 const filename=(directory,accountId,event)=>path.join(directory,crypto.createHash('sha256').update(JSON.stringify([accountId,eventEdition(event)])).digest('hex')+'.json');
@@ -21,7 +21,15 @@ export function saveEventPlan(directory,project,event,input){
   const decisions={},slots=new Set();
   for(const [key,value] of Object.entries(input.decisions)){
     if(!exact(value,['marking','note','variants'])||!EVENT_MARKINGS.includes(value.marking)||typeof value.note!=='string'||value.note.length>1000||!exact(value.variants,['1','2','3']))reject('Invalid champion decision.');
-    if(/^Slot [1-4]$/.test(value.marking)){if(slots.has(value.marking))reject('Each numbered slot can have only one champion.');slots.add(value.marking);}
+    if(isEventPick(value.marking)){
+      if(slots.has(value.marking)){
+        const holders=Object.keys(input.decisions).filter(k=>input.decisions[k].marking===value.marking).sort();
+        const previousHolders=Object.keys(previous.decisions).filter(k=>previous.decisions[k].marking===value.marking).sort();
+        // Retain unchanged legacy multi-label decisions until a player selects a single pick.
+        if(/^Slot [1-4]$/.test(value.marking)||JSON.stringify(holders)!==JSON.stringify(previousHolders))reject('Each event pick slot can have only one champion.');
+      }
+      slots.add(value.marking);
+    }
     const variants={};
     for(const [number,pin] of Object.entries(value.variants)){
       if(!exact(pin,['formation_instance_id','snapshot_id'])||!project.formation_instances.some(f=>f.id===pin.formation_instance_id&&f.account_id===input.account_id)||pin.snapshot_id!==null&&!project.snapshots.some(s=>s.id===pin.snapshot_id&&s.account_id===input.account_id))reject('Squad or snapshot unavailable for this account.');

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {readEventPlan,saveEventPlan} from './local/event-plan-store.mjs';
-import {EVENT_MARKINGS,eventEdition,eventChampionKey,markEventChampion,compareEventSquads} from './dist/event-plan.mjs';
+import {EVENT_MARKINGS,eventEdition,eventChampionKey,markEventChampion,compareEventSquads,eventPlanSlots} from './dist/event-plan.mjs';
 const event={id:'preview-simril-2026',name:'Simril',start:'2026-12-02T00:00:00Z',champions:[{name:'Warduke',variants:[{number:2,name:'Yield!',rules:"Warduke joins the formation. He can't be moved or removed. Only Evil Champions, Chaotic Champions, or Champions with the Gold Find role can be used."}]},{name:'Tanthalas Half-Elven'}]};
 const project={accounts:[{id:'steam'},{id:'epic'}],formation_instances:[{id:'steam-v1',account_id:'steam'},{id:'epic-v1',account_id:'epic'}],snapshots:[{id:'steam-snapshot',account_id:'steam'},{id:'epic-snapshot',account_id:'epic'}]};
 const decision=()=>({marking:'Slot 1',note:'Develop this champion',variants:{2:{formation_instance_id:'steam-v1',snapshot_id:'steam-snapshot'}}});
@@ -38,6 +38,22 @@ test('Fast markings swap numbered slots while retaining notes and pinned variant
   assert.equal(swapped.tanis.marking,'Slot 1');assert.equal(swapped.tanis.note,'Keep note');assert.equal(swapped.warduke.variants[2].formation_instance_id,'steam-v1');
   const replaced=markEventChampion(swapped,'new','Slot 2');assert.equal(replaced.warduke.marking,'Unplanned');assert.equal(before.warduke.marking,'Slot 1');
 });
+test('Free, XP Flex and optional Platinum slots share unique assignments and preserve decisions',()=>store(dir=>{
+  assert.deepEqual(eventPlanSlots(event,{}).map(s=>[s.number,s.flag]),[[1,'Free'],[2,'Free'],[3,'Free'],[4,'Free'],[5,'Flex']]);
+  assert.equal(eventPlanSlots(event,{},true).length,6);
+  const before={warduke:decision(),tanis:{marking:'Flex Slot',note:'XP target',variants:{}}};
+  const swapped=markEventChampion(before,'warduke','Flex Slot');
+  assert.equal(swapped.tanis.marking,'Slot 1');assert.equal(swapped.tanis.note,'XP target');assert.ok(swapped.warduke.variants[2]);
+  const legacy=markEventChampion({warduke:{...decision(),marking:'Flex Slot'},tanis:{marking:'Flex Slot',note:'Keep',variants:{}}},'warduke','Flex Slot');
+  assert.equal(legacy.tanis.marking,'Unplanned');assert.equal(legacy.tanis.note,'Keep');
+  const platinum=markEventChampion(swapped,'warduke','Platinum Buy');
+  assert.equal(eventPlanSlots(event,platinum).at(-1).number,6);
+  assert.equal(eventPlanSlots(event,platinum).at(-1).champion.name,'Warduke');
+  for(const marking of ['Flex Slot','Platinum Buy']){
+    const invalid=input();invalid.decisions.warduke.marking=marking;invalid.decisions.tanis={marking,note:'',variants:{}};
+    assert.throws(()=>saveEventPlan(dir,project,event,invalid),/only one champion/);
+  }
+}));
 test('Squad comparison uses owned feats, flags a missing required main and retains pinned old versions',()=>{
   const recipe={choice_groups:[{options:['Evil support'],optional:false}],role_overrides:[],dps:null};
   const data={champions:[{id:1,name:'Evil support',seat:1}],formation_instances:[1,2].map(version=>({id:'v'+version,account_id:'steam',name:'Squad',version,recipe})),test_runs:[],snapshots:[{id:'s',account_id:'steam',provenance:{imported_at:'2026-11-26'},champions:[{id:1,owned:true,gear:[]}]}]};

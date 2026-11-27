@@ -4,7 +4,11 @@ Status: Event desk implemented, with shared context and inline eligibility on `f
 
 ## Unified event workspace
 
-The event picker, spoiler setting, selected event champion/marking and four numbered pick selectors live above every main workspace. Changing between Formations, Champions and Events keeps that context and the same plan editor mounted. Changing accounts retains the event/champion being examined while replacing all picks, decisions, snapshots and squad references with the new account's records. Pick-slot selectors use the existing swap/clear rules and preserve notes and pinned versions.
+The shared panel is collapsible and defaults to the compact view, remembering its open/closed state locally. Collapsed picks show a slot number, champion portrait/name and a Free/Flex/Platinum flag. Slots 1–4 are free picks; slot 5 is the additional XP-unlocked Flex pick. Slot 6 is an optional Platinum Buy pick, enabled in the expanded panel. This is planning only; event XP unlock eligibility is not yet verified automatically and no purchase is made. Existing assigned Platinum picks are always included in the summary.
+
+All six pick categories use unique assignments and swap behavior, retaining champion notes and pinned squad choices. Removing the optional Platinum slot clears that champion's Platinum marking to Unplanned while retaining its note/choices. Older multi-label Flex/Platinum decisions remain readable and unchanged until the user selects one pick; ambiguous legacy assignments are shown with a count instead of being silently discarded.
+
+The event picker, spoiler setting, selected event champion/marking and free/Flex/optional Platinum pick selectors live above every main workspace. Changing between Formations, Champions and Events keeps that context and the same plan editor mounted. Changing accounts retains the event/champion being examined while replacing all picks, decisions, snapshots and squad references with the new account's records. Pick-slot selectors use the existing swap/clear rules and preserve notes and pinned versions.
 
 The Events workspace uses the Event desk roster and squad-by-variant matrix. Its variant headings open an inline champion inspector with search, owned-only and status filters, twelve bench groups, feat requirements and pinned-squad highlighting. There is no separate Eligibility navigation destination or duplicate event picker in that inspector. Accounts without saved squads can still mark picks and inspect each variant's eligible champions.
 

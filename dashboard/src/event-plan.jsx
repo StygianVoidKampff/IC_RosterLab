@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {VariantCandidates} from './variant-eligibility.jsx';
 import {defaultEventId} from '../dist/event-planner.mjs';
-import {EVENT_MARKINGS,eventChampionKey,eventEdition,compareEventSquads,markEventChampion} from '../dist/event-plan.mjs';
+import {EVENT_MARKINGS,eventChampionKey,eventEdition,compareEventSquads,markEventChampion,eventPlanSlots,isEventPick} from '../dist/event-plan.mjs';
 
 async function jsonRequest(url,options){
   const response=await fetch(url,options),body=await response.json();
@@ -12,6 +12,9 @@ async function jsonRequest(url,options){
 export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents}){
   const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[spoilers,setSpoilers]=useState(true),[error,setError]=useState(''),[syncing,setSyncing]=useState(false);
   const [championsByEdition,setChampionsByEdition]=useState({});
+  const [expanded,setExpanded]=useState(()=>{try{return localStorage.getItem('ic-roster-lab.event-plan.expanded')==='true';}catch{return false;}});
+  function togglePanel(){setExpanded(value=>{try{localStorage.setItem('ic-roster-lab.event-plan.expanded',String(!value));}catch{}return !value;});}
+  function expandPanel(){setExpanded(true);try{localStorage.setItem('ic-roster-lab.event-plan.expanded','true');}catch{}}
   useEffect(()=>{
     let active=true;
     Promise.all([jsonRequest('/api/local/event-library'),jsonRequest('/api/local/champion-reference')]).then(([events,champions])=>{if(active){setLibrary(events);setReference(champions);}}).catch(e=>{if(active)setError(e.message);});
@@ -24,10 +27,10 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
     const result=await jsonRequest('/api/local/event-library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includeSpoilers:spoilers})});
     document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result}));
   }catch(e){setError(e.message);}finally{setSyncing(false);}}
-  return <section className="shared-event-context" aria-label="Shared event planning">
-    <header className="event-plan-header"><span className="shared-event-label">Event</span><select aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>setEdition(e.target.value)}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select><label><input type="checkbox" checked={spoilers} onChange={e=>setSpoilers(e.target.checked)}/>Spoilers</label><button type="button" disabled={syncing} onClick={sync}>{syncing?'Syncing…':'Sync events'}</button></header>
+  return <section className="shared-event-context" data-expanded={expanded} aria-label="Shared event planning">
+    <header className="event-plan-header"><button type="button" className="event-plan-collapse" aria-label={expanded?'Collapse event plan':'Expand event plan'} aria-expanded={expanded} onClick={togglePanel}>{expanded?'Hide event plan':'Event plan'}{!expanded&&event&&<span> &#183; {event.name}</span>}</button><select aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>setEdition(e.target.value)}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select><label><input type="checkbox" checked={spoilers} onChange={e=>setSpoilers(e.target.checked)}/>Spoilers</label><button type="button" className="shared-event-sync" disabled={syncing} onClick={sync}>{syncing?'Syncing…':'Sync events'}</button></header>
     {error&&<p className="event-plan-error" role="alert">{error}</p>}
-    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Sync events to begin.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={reference.champions} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} onOpenEvents={onOpenEvents} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
+    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Sync events to begin.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={reference.champions} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} onOpenEvents={onOpenEvents} expanded={expanded} onExpand={expandPanel} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
   </section>;
 }
 function PlanLoader(props){
@@ -36,9 +39,11 @@ function PlanLoader(props){
   if(error)return <div role="alert">{error} <button onClick={()=>setAttempt(attempt+1)}>Retry</button></div>;
   return plan?<PlanEditor key={`${props.accountId}/${plan.edition}/${attempt}`} {...props} initialPlan={plan} onReload={()=>{setPlan(null);setAttempt(attempt+1);}}/>:<p>Loading saved decisions…</p>;
 }
-function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspaceContainer,active,onOpenEvents,includeSpoilers,selectedKey,onSelectChampion}){
+function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspaceContainer,active,onOpenEvents,includeSpoilers,selectedKey,onSelectChampion,expanded,onExpand}){
   const draftKey=`ic-roster-lab.event-plan/${accountId}/${initialPlan.edition}`;
   const selected=selectedKey,setSelected=onSelectChampion;
+  const platinumKey=`ic-roster-lab.event-plan.platinum/${accountId}/${initialPlan.edition}`;
+  const [includePlatinum,setIncludePlatinum]=useState(()=>{try{return localStorage.getItem(platinumKey)==='true';}catch{return false;}});
   const [inspection,setInspection]=useState(null);
   const [decisions,setDecisions]=useState(initialPlan.decisions),[saveState,setSaveState]=useState('Saved'),[saveError,setSaveError]=useState(''),[conflict,setConflict]=useState(false);
   const pending=useRef(null),revision=useRef(initialPlan.revision),saving=useRef(false),timer=useRef(null),halt=useRef(false),alive=useRef(true);
@@ -81,12 +86,16 @@ function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspa
   }
   function chooseSquad(number,id){const next={...decision,variants:{...decision.variants}};if(next.variants[number]?.formation_instance_id===id)delete next.variants[number];else next.variants[number]={formation_instance_id:id,snapshot_id:comparison.snapshot?.id??null};edit({...decisions,[key]:next});}
   const markingSelect=(c,large=false)=><select className={large?'event-plan-detail-mark':undefined} aria-label={`Plan status for ${c.name}`} value={decisions[eventChampionKey(c)]?.marking??'Unplanned'} onChange={e=>mark(eventChampionKey(c),e.target.value)}>{EVENT_MARKINGS.map(status=><option key={status}>{status}</option>)}</select>;
-  const filled=Object.values(decisions).filter(d=>/^Slot [1-4]$/.test(d.marking)).length;
+  const slots=eventPlanSlots(event,decisions,includePlatinum);
+  const filled=Object.values(decisions).filter(d=>isEventPick(d.marking)).length;
+  const hasPlatinum=Object.values(decisions).some(d=>d.marking==='Platinum Buy');
+  function togglePlatinum(checked){setIncludePlatinum(checked);try{localStorage.setItem(platinumKey,String(checked));}catch{}if(!checked&&hasPlatinum){const next=structuredClone(decisions);for(const value of Object.values(next))if(value.marking==='Platinum Buy')value.marking='Unplanned';edit(next);}}
   const marked=event.champions.filter(c=>decisions[eventChampionKey(c)]&&decisions[eventChampionKey(c)].marking!=='Unplanned').length;
   return <>
-    <div className="shared-event-planning"><select aria-label="Event champion to compare" value={key} onChange={e=>{setSelected(e.target.value);setInspection(null);}}>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{c.name}</option>)}</select>{markingSelect(champion,true)}<button type="button" onClick={onOpenEvents}>Compare squads</button><span className="shared-plan-save" role="status" aria-live="polite" title={`${account?.label}: ${filled}/4 picks; ${marked}/${event.champions.length} marked`}>{saveState}</span></div>
+    <div className="shared-event-planning"><select aria-label="Event champion to compare" value={key} onChange={e=>{setSelected(e.target.value);setInspection(null);}}>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{c.name}</option>)}</select>{markingSelect(champion,true)}<button type="button" onClick={onOpenEvents}>Compare squads</button><span className="shared-plan-save" role="status" aria-live="polite" title={`${account?.label}: ${filled} picks; ${marked}/${event.champions.length} marked`}>{saveState}</span></div>
     {saveError&&<div className="event-plan-error" role="alert">{saveError}{!conflict&&<button onClick={()=>{halt.current=false;void flush();}}>Retry save</button>}<button onClick={()=>{if(window.confirm('Discard the unsaved local draft and load the saved plan?')){pending.current=null;try{localStorage.removeItem(draftKey);}catch{}onReload();}}}>Reload saved plan</button></div>}
-    <div className="event-plan-picks shared-event-picks">{[1,2,3,4].map(number=>{const chosen=Object.keys(decisions).find(k=>decisions[k].marking===`Slot ${number}`);return <label key={number}><span>Slot {number}</span><select aria-label={`Champion for Slot ${number}`} value={chosen??''} onChange={e=>{if(e.target.value){mark(e.target.value,`Slot ${number}`);setSelected(e.target.value);setInspection(null);}else if(chosen)mark(chosen,'Unplanned');}}><option value="">Unassigned</option>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{findIdentity(reference,c)?.name??c.name}</option>)}</select></label>;})}</div>
+    {expanded?<div className="event-plan-picks shared-event-picks event-plan-expanded-picks" style={{'--event-pick-columns':slots.length}}>{slots.map(slot=><label key={slot.number} title={slot.kind==='flex'?'Additional pick unlocked with event XP':slot.kind==='platinum'?'Optional Platinum purchase':'Free event pick'}><span>Slot {slot.number}<small className={'event-pick-flag '+slot.kind}>{slot.flag}</small></span><select aria-label={`Champion for ${slot.marking}`} value={slot.key??''} onChange={e=>{if(e.target.value){mark(e.target.value,slot.marking);setSelected(e.target.value);setInspection(null);}else if(slot.key)mark(slot.key,'Unplanned');}}><option value="">Unassigned</option>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{findIdentity(reference,c)?.name??c.name}</option>)}</select>{slot.assignment_count>1&&<small>{slot.assignment_count} marked</small>}</label>)}<label className="event-platinum-toggle"><input type="checkbox" aria-label="Include Platinum Buy slot" checked={includePlatinum||hasPlatinum} onChange={e=>togglePlatinum(e.target.checked)}/>Platinum Buy</label></div>:<div className="event-plan-collapsed-picks" aria-label="Planned event picks">{slots.map(slot=>{const identity=slot.champion?findIdentity(reference,slot.champion):null,name=identity?.name??slot.champion?.name;return <button key={slot.number} type="button" className="event-pick-chip" aria-label={`Slot ${slot.number}, ${slot.flag}, ${name??'unassigned'}`} title={slot.kind==='flex'?'Flex pick: unlocked with event XP':slot.kind==='platinum'?'Optional Platinum Buy pick':'Free event pick'} onClick={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onOpenEvents();}else onExpand();}}><span className="event-pick-number">{slot.number}</span><EventPickPortrait key={identity?.id??slot.number} identity={identity} name={name}/><span className="event-pick-chip-label"><span>{name??'Unassigned'}</span><small className={'event-pick-flag '+slot.kind}>{slot.flag}{slot.assignment_count>1?` / ${slot.assignment_count} marked`:''}</small></span></button>;})}</div>}
+
     {active&&workspaceContainer&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><div className="event-plan-desk"><div className="event-plan-roster">{event.champions.map(c=>{
       const identity=findIdentity(reference,c),state=comparison.snapshot?.champions.find(s=>s.id===identity?.id),gear=state?.owned?state.gear:[];
       return <div key={eventChampionKey(c)} className="event-plan-row"><button type="button" aria-pressed={key===eventChampionKey(c)} onClick={()=>setSelected(eventChampionKey(c))}>{identity&&<img src={identity.portrait} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.visibility='hidden';}}/>}<span>{identity?.name??c.name}<small>Seat {c.seat??identity?.seat??'?'} · {state?.owned?`iLvl ${gear.length?Math.ceil(gear.reduce((n,g)=>n+g.item_level,0)/gear.length):'?'}`:'Not owned'}</small></span></button>{markingSelect(c)}</div>;
@@ -110,3 +119,5 @@ function findIdentity(champions,eventChampion){
   const key=eventChampionKey(eventChampion);
   return champions.find(c=>eventChampionKey(c)===key||eventChampionKey({name:c.fullName})===key||eventChampionKey({name:c.shortName})===key);
 }
+
+function EventPickPortrait({identity,name}){const [failed,setFailed]=useState(false);return <span className="event-pick-portrait">{identity?.portrait&&!failed?<img src={identity.portrait} alt="" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<span>{name?name.slice(0,2):'\u2014'}</span>}</span>;}
