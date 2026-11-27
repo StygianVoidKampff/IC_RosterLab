@@ -268,6 +268,16 @@ try{
   if(data.schema_version!==2)throw new Error('Unsupported model');
 
   state.account=data.accounts[0].id;data.accounts.forEach(a=>{const option=el('option','',a.platform);option.value=a.id;$('#account').append(option);});$('#account').addEventListener('change',event=>{state.account=event.target.value;render();});render();
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||state.mode!=='lab'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.textContent).filter(name=>TEAM_ORDER.includes(name));
+    if(teams.length<2)return;
+    event.preventDefault();
+    const index=teams.indexOf(state.team),step=event.key==='ArrowRight'?1:-1;
+    selectTeam(teams[(index+step+teams.length)%teams.length]);
+  });
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.addEventListener('click',()=>{state.mode=button.dataset.labMode;if(state.mode==='event-plan')state.generalEligibilityRequest=(state.generalEligibilityRequest??0)+1;render();}));
   const rosterRefresh=$('#roster-refresh'),syncNotice=$('#roster-sync-status');
   let noticeTimer;

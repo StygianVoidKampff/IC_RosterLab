@@ -48,6 +48,20 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
   const event=events.find(e=>eventEdition(e)===edition)??events.find(e=>e.id===defaultEventId(events))??events[0];
   const selectedEventChampion=event?.champions.find(c=>eventChampionKey(c)===championsByEdition[eventEdition(event)])??event?.champions[0];
   useEffect(()=>{if(event&&selectedEventChampion)document.dispatchEvent(new CustomEvent('roster:event-selected',{detail:{eventId:event.id,championName:selectedEventChampion.name,spoilers}}));},[event?.id,selectedEventChampion?.name,spoilers]);
+  useEffect(()=>{
+    if(!active||!event?.champions.length)return;
+    const cycle=keyboard=>{
+      if(keyboard.defaultPrevented||keyboard.altKey||keyboard.ctrlKey||keyboard.metaKey||keyboard.shiftKey)return;
+      if(keyboard.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+      if(keyboard.key!=='ArrowUp'&&keyboard.key!=='ArrowDown')return;
+      keyboard.preventDefault();
+      const index=event.champions.indexOf(selectedEventChampion),step=keyboard.key==='ArrowDown'?1:-1;
+      const champion=event.champions[(index+step+event.champions.length)%event.champions.length];
+      setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:eventChampionKey(champion)}));
+    };
+    document.addEventListener('keydown',cycle);
+    return ()=>document.removeEventListener('keydown',cycle);
+  },[active,event,selectedEventChampion]);
   function openSquads(){setWorkspaceView('squads');onOpenEvents();}
   async function sync(){setSyncing(true);setError('');try{
     const result=await jsonRequest('/api/local/event-library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includeSpoilers:spoilers})});

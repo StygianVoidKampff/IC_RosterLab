@@ -102,3 +102,12 @@ zone overrides. The existing formation target hover/pin highlighting and the
 
 The shared event heading displays the short event name prominently in both
 collapsed and expanded states. The top bar retains the app logo and name.
+
+
+### Keyboard navigation
+
+On Eligibility, Up/Down cycles the selected event champion in both General
+eligibility and Event Picks, wrapping at the ends. On Formations, Left/Right
+cycles the squad tabs. Inputs, dropdowns, editable fields, open dialogs, modifier
+shortcuts and already-handled keys keep their normal keyboard behavior. Browsing
+does not change event decisions.
