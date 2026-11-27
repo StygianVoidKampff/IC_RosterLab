@@ -266,7 +266,12 @@ export function mountEventPlanner(clearTarget){
     if(spoilers.checked&&!snapshot)loadLibrary('POST',true);
   });
   eventSelect.addEventListener('change',()=>{selectionExplicit=true;fillChampions();});
-  championSelect.addEventListener('change',renderVariants);
+  championSelect.addEventListener('change',()=>{
+    externalSelection={eventId:eventSelect.value,championName:championSelect.value,spoilers:spoilers.checked};
+    selectionExplicit=true;
+    renderVariants();
+    document.dispatchEvent(new CustomEvent('roster:event-champion-request',{detail:externalSelection}));
+  });
   if(snapshot){
     fillEvents(JSON.parse(snapshot.textContent));
     if(!library.events.length)status.textContent='Saved events will appear here after a sync and dashboard export.';

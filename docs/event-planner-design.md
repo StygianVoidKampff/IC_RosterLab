@@ -80,3 +80,20 @@ The interactive conversation preview compares the saved Simril roster against th
 Before implementation, confirm the preferred layout and New Champ/numbered-slot relationship. A later iteration can add event objectives, tier targets and post-event review without making the initial selection workflow depend on those features.
 
 The shared panel no longer repeats the champion-plus-marking chooser or a Compare squads button. Champion selection and markings are edited in the event roster. The general crosswalk has its own read-only event-variant champion selector for choosing restrictions, without changing plan assignments.
+
+
+### Shared champion requirements viewer
+
+The formation screen exposes a View champion requirements selector. It and the
+Eligibility champion selector share the inspected event champion in both
+directions, including after an event-library refresh. Inspection does not assign
+or save event picks. Clicking a planned portrait opens squad comparison with that
+champion selected.
+
+General eligibility and squad comparison display the same compact requirements
+component near the top: required champion and movement status, alignment, role,
+other hard restrictions, and all four zone/DPS targets. Full source rules expand
+inline. Unreviewed summaries remain explicitly unverified. Targets use the
+formation screen's canonical target scale, including variant-specific tier-one
+zone overrides. The existing formation target hover/pin highlighting and the
+12-seat eligibility crosswalk remain available.

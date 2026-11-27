@@ -690,3 +690,16 @@ lab-footer{display:block}
 @media(prefers-reduced-motion:reduce){.event-plan-chevron{transition:none}}
 
 .topbar{gap:14px;flex-wrap:wrap}.topbar>.header-account-picker{min-width:105px;width:110px;flex-shrink:0;font-size:12px;padding:8px 27px 8px 10px}.topbar>.workspace-mode-switch{margin-left:0}.topbar>.account-controls{width:auto;flex-wrap:nowrap;flex-shrink:0;gap:8px}
+
+/* Compact shared requirements viewer */
+.variant-requirements{margin:12px 0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.variant-requirements>header{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:10px 12px;font-weight:500}
+.variant-requirements>header small{font-weight:400;opacity:.65;font-size:11px}
+.variant-requirements .planner-table{width:100%}
+.variant-requirements th:first-child{min-width:150px;max-width:220px}
+.variant-requirements details{font-weight:400;font-size:12px;margin-top:5px}
+.variant-requirements details p{white-space:normal;line-height:1.5;max-width:400px}
+.requirements-targets{display:flex;gap:10px;white-space:nowrap}
+.requirements-targets>span{display:grid;gap:3px;font-size:10px;opacity:.9}
+.requirements-targets strong{font-weight:500;font-size:12px}
+.requirements-targets small{font-size:10px}
