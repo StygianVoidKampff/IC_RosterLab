@@ -711,3 +711,12 @@ lab-footer{display:block}
 .event-pick-chip[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
 
 .topbar .account-controls>.header-account-picker{min-width:105px;width:110px;flex-shrink:0;font-size:12px;padding:8px 27px 8px 10px}
+
+/* Assigned pick borders: Flex is dashed gold; Platinum follows the game's icy blue currency. */
+.event-pick-chip[data-pick-kind=flex],.event-plan-expanded-picks>label[data-pick-kind=flex]{border:2px dashed #bd944e}
+.event-pick-chip[data-pick-kind=platinum],.event-plan-expanded-picks>label[data-pick-kind=platinum]{border:2px solid #88cde4}
+.event-pick-chip[data-pick-kind=flex][aria-pressed=true]{box-shadow:inset 0 -2px #bd944e}
+.event-pick-chip[data-pick-kind=platinum][aria-pressed=true]{box-shadow:inset 0 -2px #88cde4}
+.event-pick-flag.platinum{border-bottom-color:#88cde4}
+
+.event-platinum-icon{width:14px;height:14px;vertical-align:-3px;margin-right:3px;flex-shrink:0}
