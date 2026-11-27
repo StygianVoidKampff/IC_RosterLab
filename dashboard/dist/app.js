@@ -268,7 +268,7 @@ try{
 
   if(data.schema_version!==2)throw new Error('Unsupported model');
 
-  state.account=data.accounts[0].id;data.accounts.forEach(a=>{const option=el('option','',a.label);option.value=a.id;$('#account').append(option);});$('#account').addEventListener('change',event=>{state.account=event.target.value;render();});render();
+  state.account=data.accounts[0].id;data.accounts.forEach(a=>{const option=el('option','',a.platform);option.value=a.id;$('#account').append(option);});$('#account').addEventListener('change',event=>{state.account=event.target.value;render();});render();
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.addEventListener('click',()=>{state.mode=button.dataset.labMode;if(state.mode==='event-plan')state.generalEligibilityRequest=(state.generalEligibilityRequest??0)+1;render();}));
   const rosterRefresh=$('#roster-refresh'),syncNotice=$('#roster-sync-status');
   let noticeTimer;
