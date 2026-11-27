@@ -1,6 +1,6 @@
 # IC_RosterLab
 
-Version **2026.11.26**
+Version **2026.11.27**
 
 A local Idle Champions dashboard for comparing saved formations, tracking versioned benchmarks, and planning event variants against DPS and zone targets. It keeps account data scoped to each Steam or Epic account.
 
