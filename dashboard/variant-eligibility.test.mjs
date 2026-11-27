@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from './dist/variant-eligibility.mjs';
+import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility,variantCrosswalk} from './dist/variant-eligibility.mjs';
 const champion=(overrides={})=>({id:1,name:'Candidate',seat:1,stats:[14,14,14,12,13,12],potentialStats:[14,14,14,13,14,12],roles:'Support',species:'Human',affiliations:'',affiliationsKnown:true,alignment:'Lawful Good',...overrides});
 const rules=text=>variantRuleSet('Talin Uran',{number:2,name:'Once Upon a Gazer',rules:text});
+test('Seat crosswalk evaluates all three variants independently using account-owned feats',()=>{
+  const candidate=champion({id:1,seat:4,stats:[14,14,14,12,13,12],potentialStats:[14,14,14,13,14,12]});
+  const context={name:'Example event champion',variants:[{number:1,name:'First',rules:'Only Champions with INT 13 or higher can be used.'},{number:2,name:'Second',rules:'Only Champions with DEX 15 or higher can be used.'},{number:3,name:'Third',rules:'No restrictions.'}]};
+  const account=[{id:1,owned:true,feats:{slots:1,equipped_ids:[],owned:[{id:10,name:'Keen Mind',stat_bonuses:[0,0,0,1,0,0],alignment:null}]}}];
+  const result=variantCrosswalk([candidate],account,context);
+  assert.deepEqual(result.contexts.map(c=>c.number),[1,2,3]);assert.equal(result.rows[0].champion.seat,4);
+  assert.deepEqual(result.rows[0].results.map(r=>r.status),['pass','blocked','pass']);assert.equal(result.rows[0].results[0].featRequired,true);
+  assert.equal(variantCrosswalk([candidate],[],context).rows[0].results[0].status,'review');
+  const general=variantCrosswalk([candidate],account);assert.deepEqual(general.contexts,[]);assert.deepEqual(general.rows[0].results,[]);assert.equal(general.rows[0].owned,true);
+});
 const feat=(id,name,index,bonus)=>({id,name,stat_bonuses:Array.from({length:6},(_,i)=>i===index?bonus:0),alignment:null});
 
 test('Owned feats give definite answers and flag equipped versus required changes',()=>{

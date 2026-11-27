@@ -179,3 +179,10 @@ export function squadEligibility(cards,results,owned){
   }
   return {...counts,total:cards.length,percent:cards.length?Math.round(100*counts.pass/cards.length):null};
 }
+
+export function variantCrosswalk(champions,states,eventChampion=null){
+  const accountStates=new Map(states.map(state=>[state.id,state]));
+  const main=eventChampion?findEventChampion(champions,eventChampion.name):null;
+  const contexts=eventChampion?[1,2,3].map(number=>({number,variant:eventChampion.variants?.find(v=>v.number===number)})):[];
+  return {contexts,rows:champions.map(champion=>({champion,owned:!!accountStates.get(champion.id)?.owned,results:contexts.map(context=>evaluateVariant({...champion,accountFeats:accountStates.get(champion.id)?.feats},variantRuleSet(eventChampion.name,context.variant),main))}))};
+}
