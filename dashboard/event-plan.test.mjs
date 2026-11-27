@@ -38,7 +38,7 @@ test('Fast markings swap numbered slots while retaining notes and pinned variant
   assert.equal(swapped.tanis.marking,'Slot 1');assert.equal(swapped.tanis.note,'Keep note');assert.equal(swapped.warduke.variants[2].formation_instance_id,'steam-v1');
   const replaced=markEventChampion(swapped,'new','Slot 2');assert.equal(replaced.warduke.marking,'Unplanned');assert.equal(before.warduke.marking,'Slot 1');
 });
-test('Free, XP Flex and optional Platinum slots share unique assignments and preserve decisions',()=>store(dir=>{
+test('Free and Flex picks are unique while Platinum Buy markings are unlimited',()=>store(dir=>{
   assert.deepEqual(eventPlanSlots(event,{}).map(s=>[s.number,s.flag]),[[1,'Free'],[2,'Free'],[3,'Free'],[4,'Free'],[5,'Flex']]);
   assert.equal(eventPlanSlots(event,{},true).length,6);
   const before={warduke:decision(),tanis:{marking:'Flex Slot',note:'XP target',variants:{}}};
@@ -49,10 +49,17 @@ test('Free, XP Flex and optional Platinum slots share unique assignments and pre
   const platinum=markEventChampion(swapped,'warduke','Platinum Buy');
   assert.equal(eventPlanSlots(event,platinum).at(-1).number,6);
   assert.equal(eventPlanSlots(event,platinum).at(-1).champion.name,'Warduke');
-  for(const marking of ['Flex Slot','Platinum Buy']){
+  for(const marking of ['Flex Slot']){
     const invalid=input();invalid.decisions.warduke.marking=marking;invalid.decisions.tanis={marking,note:'',variants:{}};
     assert.throws(()=>saveEventPlan(dir,project,event,invalid),/only one champion/);
   }
+  const purchases=markEventChampion(platinum,'tanis','Platinum Buy');
+  assert.equal(purchases.warduke.marking,'Platinum Buy');assert.equal(purchases.tanis.marking,'Platinum Buy');
+  assert.equal(purchases.tanis.note,'XP target');
+  assert.deepEqual(eventPlanSlots(event,purchases).filter(s=>s.kind==='platinum').map(s=>s.key),['warduke','tanis']);
+  const saved=saveEventPlan(dir,project,event,{...input(),decisions:purchases});
+  assert.equal(saved.decisions.warduke.marking,'Platinum Buy');assert.equal(saved.decisions.tanis.marking,'Platinum Buy');
+  assert.equal(eventPlanSlots(event,purchases,true).filter(s=>s.kind==='platinum').length,3);
 }));
 test('Squad comparison uses owned feats, flags a missing required main and retains pinned old versions',()=>{
   const recipe={choice_groups:[{options:['Evil support'],optional:false}],role_overrides:[],dps:null};

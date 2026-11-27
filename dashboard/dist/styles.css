@@ -679,3 +679,5 @@ lab-footer{display:block}
 @media(max-width:650px){.crosswalk-table{min-width:570px}.crosswalk-filters select{max-width:100%}}
 
 .event-plan-roster-heading{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:0 2px 9px;font-size:11px;color:var(--text)}.event-plan-roster-heading>span:last-child{font-size:10px;color:var(--muted)}
+
+.shared-event-planning{justify-content:flex-end}.event-plan-collapsed-picks{flex-wrap:wrap}.event-plan-collapsed-picks .event-pick-chip{flex:1 1 115px;max-width:200px}

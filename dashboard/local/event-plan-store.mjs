@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {EVENT_MARKINGS,eventChampionKey,eventEdition,emptyEventPlan,isEventPick} from '../dist/event-plan.mjs';
+import {EVENT_MARKINGS,eventChampionKey,eventEdition,emptyEventPlan,isUniqueEventPick} from '../dist/event-plan.mjs';
 const reject=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>keys.includes(k));
 const filename=(directory,accountId,event)=>path.join(directory,crypto.createHash('sha256').update(JSON.stringify([accountId,eventEdition(event)])).digest('hex')+'.json');
@@ -21,7 +21,7 @@ export function saveEventPlan(directory,project,event,input){
   const decisions={},slots=new Set();
   for(const [key,value] of Object.entries(input.decisions)){
     if(!exact(value,['marking','note','variants'])||!EVENT_MARKINGS.includes(value.marking)||typeof value.note!=='string'||value.note.length>1000||!exact(value.variants,['1','2','3']))reject('Invalid champion decision.');
-    if(isEventPick(value.marking)){
+    if(isUniqueEventPick(value.marking)){
       if(slots.has(value.marking)){
         const holders=Object.keys(input.decisions).filter(k=>input.decisions[k].marking===value.marking).sort();
         const previousHolders=Object.keys(previous.decisions).filter(k=>previous.decisions[k].marking===value.marking).sort();

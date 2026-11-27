@@ -4,22 +4,27 @@ import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from 
 export const EVENT_MARKINGS=['Unplanned','New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh'];
 export const EVENT_PICK_SLOTS=[...[1,2,3,4].map(number=>({number,marking:`Slot ${number}`,flag:'Free',kind:'free'})),{number:5,marking:'Flex Slot',flag:'Flex',kind:'flex'},{number:6,marking:'Platinum Buy',flag:'Platinum',kind:'platinum',optional:true}];
 export const isEventPick=marking=>EVENT_PICK_SLOTS.some(slot=>slot.marking===marking);
+export const isUniqueEventPick=marking=>isEventPick(marking)&&marking!=='Platinum Buy';
 export const eventMarkingLabel=marking=>/^Slot [1-4]$/.test(marking)?marking.replace('Slot ','Free pick '):marking==='Flex Slot'?'Flex pick (XP)':marking==='Platinum Buy'?'Platinum Buy pick':marking;
 const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export const eventChampionKey=champion=>({tanthalashalfelven:'tanis',talinuran:'talin',barrowinundurr:'barrowin',gazricknomrad:'gazrick'}[fold(champion.name)]??fold(champion.name));
 export const eventEdition=event=>`${fold(event.name)}-${String(event.start).slice(0,4)}`;
 export const emptyEventPlan=(accountId,event)=>({schema_version:1,account_id:accountId,event_id:event.id,edition:eventEdition(event),revision:0,updated_at:null,decisions:{}});
 export function eventPlanSlots(event,decisions,includePlatinum=false){
-  return EVENT_PICK_SLOTS.filter(slot=>!slot.optional||includePlatinum||Object.values(decisions).some(d=>d.marking===slot.marking)).map(slot=>{
+  const slots=EVENT_PICK_SLOTS.filter(slot=>!slot.optional).map(slot=>{
     const keys=Object.keys(decisions).filter(key=>decisions[key].marking===slot.marking),key=keys[0];
     return {...slot,key,champion:event.champions.find(c=>eventChampionKey(c)===key)??null,assignment_count:keys.length};
   });
+  const platinum=Object.keys(decisions).filter(key=>decisions[key].marking==='Platinum Buy');
+  for(const [index,key] of platinum.entries())slots.push({...EVENT_PICK_SLOTS[5],number:6+index,key,champion:event.champions.find(c=>eventChampionKey(c)===key)??null,assignment_count:1});
+  if(includePlatinum)slots.push({...EVENT_PICK_SLOTS[5],number:6+platinum.length,key:null,champion:null,assignment_count:0});
+  return slots;
 }
 export function markEventChampion(decisions,key,marking){
   const next=structuredClone(decisions),old=next[key]?.marking??'Unplanned';
-  if(isEventPick(marking)){
+  if(isUniqueEventPick(marking)){
     const occupied=Object.keys(next).filter(k=>k!==key&&next[k].marking===marking);
-    occupied.forEach((holder,index)=>{next[holder].marking=index===0&&isEventPick(old)&&old!==marking?old:'Unplanned';});
+    occupied.forEach((holder,index)=>{next[holder].marking=index===0&&isUniqueEventPick(old)&&old!==marking?old:'Unplanned';});
   }
   next[key]={note:'',variants:{},...next[key],marking};
   return next;
