@@ -11,7 +11,6 @@ export function VariantRequirements({champion}){
     zone:Number(button.querySelector('.target-zone').textContent),dps:button.querySelector('.target-dps').textContent
   }));
   return <section className="variant-requirements" aria-label={`${champion.name} variant requirements`}>
-    <header><span>{champion.name} · Variant requirements</span><small>Inspecting requirements does not change event picks</small></header>
     <div className="planner-table-frame"><table className="planner-table"><thead><tr>{['Variant','Required champion','Alignment','Role','Other restrictions','Targets'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{[1,2,3].map(number=>{
       const variant=champion.variants?.find(v=>v.number===number),summary=variantRestrictions(champion.name,variant);
       return <tr key={number}><th scope="row"><span>V{number} · {variant?.name??'Rules unavailable'}</span>{variant?.rules&&<details><summary>Full rules</summary><p>{variant.rules}</p></details>}</th><td>{requirementLabels[summary?.requirement]??'Unverified'}</td><td>{summary?summary.alignment??'—':'Unverified'}</td><td>{summary?summary.role??'—':'Unverified'}</td><td>{summary?summary.other??'—':'See full rules'}</td><td><div className="requirements-targets">{targets.filter(t=>t.variant===number).map(target=>{
