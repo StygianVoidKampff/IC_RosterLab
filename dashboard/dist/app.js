@@ -79,7 +79,6 @@ function render(){
 
   const date=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 
-  $('#sync').textContent=snapshot?`Last roster sync · ${date(snapshot.provenance.gear_synced_at)}`:'No account sync yet';
   $('#lab-mode').hidden=state.mode!=='lab';
   $('#champion-reference').hidden=state.mode!=='champions';
   $('#event-plan').hidden=state.mode!=='event-plan';
