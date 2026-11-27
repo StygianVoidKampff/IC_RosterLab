@@ -4,6 +4,7 @@ import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from 
 export const EVENT_MARKINGS=['Unplanned','New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh'];
 export const EVENT_PICK_SLOTS=[...[1,2,3,4].map(number=>({number,marking:`Slot ${number}`,flag:'Free',kind:'free'})),{number:5,marking:'Flex Slot',flag:'Flex',kind:'flex'},{number:6,marking:'Platinum Buy',flag:'Platinum',kind:'platinum',optional:true}];
 export const isEventPick=marking=>EVENT_PICK_SLOTS.some(slot=>slot.marking===marking);
+export const eventMarkingLabel=marking=>/^Slot [1-4]$/.test(marking)?marking.replace('Slot ','Free pick '):marking==='Flex Slot'?'Flex pick (XP)':marking==='Platinum Buy'?'Platinum Buy pick':marking;
 const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export const eventChampionKey=champion=>({tanthalashalfelven:'tanis',talinuran:'talin',barrowinundurr:'barrowin',gazricknomrad:'gazrick'}[fold(champion.name)]??fold(champion.name));
 export const eventEdition=event=>`${fold(event.name)}-${String(event.start).slice(0,4)}`;
