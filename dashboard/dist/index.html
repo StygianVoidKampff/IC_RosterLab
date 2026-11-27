@@ -11,7 +11,7 @@
   <div class="shell">
     <header class="topbar">
       <div class="identity"><span class="mark" aria-hidden="true">◈</span><div><span class="brand">IC Roster Lab</span><span class="game">Idle Champions</span></div></div>
-      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true">Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false">Champions</button><button type="button" data-lab-mode="eligibility" aria-pressed="false">Eligibility</button><button type="button" data-lab-mode="event-plan" aria-pressed="false">Event plan</button></nav>
+      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true">Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false">Champions</button><button type="button" data-lab-mode="event-plan" aria-pressed="false">Events</button></nav>
       <span class="dragon-ornament" aria-hidden="true"></span>
       <div id="chest-codes"></div>
       <div class="account-controls"><label for="account">Account</label><select id="account" aria-label="Game account"></select>
@@ -23,6 +23,7 @@
     </header>
     <div id="roster-sync-status" class="roster-sync-notice" role="status" hidden></div>
 
+    <div id="event-context"></div>
     <div id="lab-mode">
     <section class="variant-strip" aria-label="Variant targets">
       <button type="button" class="target-order" aria-label="Zone on top" aria-pressed="false" title="Swap the DPS and Zone rows"><span class="target-dps">Min DPS</span><span class="target-zone">Zone</span><span class="target-swap" aria-hidden="true">&#8645;</span></button>
@@ -47,11 +48,11 @@
     <section class="event-planner" aria-label="Event planner">
       <div class="event-planner-header">
         <button id="planner-toggle" type="button" aria-expanded="true" aria-controls="planner-body">▾ Events</button>
-        <select id="planner-event" aria-label="Event"></select>
-        <select id="planner-champion" aria-label="Event champion"></select>
-        <label class="planner-spoiler-toggle" title="Include tentative upcoming events"><input id="planner-spoilers" type="checkbox" autocomplete="off" checked> Spoilers</label>
+        <select id="planner-event" aria-label="Event" hidden></select>
+        <select id="planner-champion" aria-label="Event champion" hidden></select>
+        <label class="planner-spoiler-toggle" hidden title="Include tentative upcoming events"><input id="planner-spoilers" type="checkbox" autocomplete="off" checked> Spoilers</label>
         <button id="planner-clear-target" type="button" hidden>Clear target</button>
-        <button id="planner-sync" type="button" aria-label="Sync events" title="Sync public event data">↻</button>
+        <button id="planner-sync" hidden type="button" aria-label="Sync events" title="Sync public event data">↻</button>
       </div>
         <div class="event-planner-body" id="planner-body">
           <p id="planner-status" role="status"></p>
@@ -62,7 +63,6 @@
     <main id="main" role="tabpanel" tabindex="-1" aria-live="polite"><p class="empty">Loading your teams…</p></main>
     </div>
     <div id="champion-reference" hidden></div>
-    <div id="variant-eligibility" hidden></div>
     <div id="event-plan" hidden></div>
     <lab-footer></lab-footer>
   </div>

@@ -1,7 +1,6 @@
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChampionReference} from './champion-reference.jsx';
-import {VariantEligibility} from './variant-eligibility.jsx';
 import {EventPlan} from './event-plan.jsx';
 import {ChestCodes} from './chest-codes.jsx';
 import {teamView,manualBenchmark,benchmark,portraitUrl,benchmarkLabels,benchSeats,accountRoster} from './domain.mjs';
@@ -22,13 +21,9 @@ export function renderChampionReference(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
   roots.get(container).render(<ChampionReference {...props}/>);
 }
-export function renderVariantEligibility(container,props){
-  if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
-  roots.get(container).render(<VariantEligibility key={props.accountId} {...props}/>);
-}
 export function renderEventPlan(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
-  roots.get(container).render(<EventPlan key={props.accountId} {...props}/>);
+  roots.get(container).render(<EventPlan {...props}/>);
 }
 
 export function renderAccountRoster(container,props){

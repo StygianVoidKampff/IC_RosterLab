@@ -1,5 +1,7 @@
 # Event variant eligibility
 
+The standalone Eligibility tab is now part of Events. Open a variant's details beneath the squad matrix to search individual champions and inspect feat/entry restrictions. Event selection and planning controls are shared above all app workspaces; the inspector consumes an explicit variant/reference context and does not own a second event picker.
+
 Eligibility mode combines saved public event rules with Emmotes Wiki champion traits. Emmotes' [roster tables](https://github.com/Emmotes/ic_rosters) are linked as an additional roster/patron reference; event restrictions come from the saved event source rather than patron availability tables.
 
 The evaluator checks entry restrictions only. Results are `pass` (passes checked rules), `blocked` (fails a checked rule), or `review` (missing/unsupported information or a possible stat feat). The UI defaults to the selected account's owned champions, grouped into twelve bench seats, with the selected squad highlighted. Choosing another account never copies its roster or test evidence.

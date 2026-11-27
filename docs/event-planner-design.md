@@ -1,6 +1,16 @@
 # Event planner design proposal
 
-Status: Event desk implementation on `feature/event-selection-planner`, approved 2026-11-26. Pick board remains an alternative design.
+Status: Event desk implemented, with shared context and inline eligibility on `feature/unified-event-workspace`, 2026-11-27. The prior working baseline is tagged `v2026.11.27`. Pick board remains an alternative design.
+
+## Unified event workspace
+
+The event picker, spoiler setting, selected event champion/marking and four numbered pick selectors live above every main workspace. Changing between Formations, Champions and Events keeps that context and the same plan editor mounted. Changing accounts retains the event/champion being examined while replacing all picks, decisions, snapshots and squad references with the new account's records. Pick-slot selectors use the existing swap/clear rules and preserve notes and pinned versions.
+
+The Events workspace uses the Event desk roster and squad-by-variant matrix. Its variant headings open an inline champion inspector with search, owned-only and status filters, twelve bench groups, feat requirements and pinned-squad highlighting. There is no separate Eligibility navigation destination or duplicate event picker in that inspector. Accounts without saved squads can still mark picks and inspect each variant's eligible champions.
+
+The DPS/zone scale and variant-tier target table remain on Formations. They follow the shared event/champion context; their duplicate event/champion/spoiler/sync controls are hidden. Automatic daily public-event sync and cumulative target highlights remain active.
+
+The inspector receives explicit champion/reference and variant inputs instead of fetching or selecting an event itself. This is the seam for a future adventure context adapter; no general adventure dataset or adventure-completion predictions are introduced here. Account-specific event-plan storage and revision checks are unchanged.
 
 ## First implementation
 

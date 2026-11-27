@@ -33,7 +33,7 @@ export function mountEventPlanner(clearTarget){
     dps:button.querySelector('.target-dps').textContent
   }));
   const snapshot=document.querySelector('#event-library-data');
-  let library={events:[],currentId:null},selectionExplicit=false;
+  let library={events:[],currentId:null},selectionExplicit=false,externalSelection=null;
   let targetZone=null,tierCells=[];
   const clearButton=panel.querySelector('#planner-clear-target');
   panel.querySelector('#planner-clear-target').addEventListener('click',clearTarget);
@@ -92,7 +92,7 @@ export function mountEventPlanner(clearTarget){
   });
   function setExpanded(open){
     toggle.setAttribute('aria-expanded',String(open));
-    toggle.textContent=open?'▾ Events':'▸ Events';
+    toggle.textContent=open?'▾ Variant targets':'▸ Variant targets';
     body.hidden=!open;
     if(!open)closeRules();
   }
@@ -206,6 +206,7 @@ export function mountEventPlanner(clearTarget){
       championSelect.append(option);
     }
     if([...championSelect.options].some(option=>option.value===champion))championSelect.value=champion;
+    if(externalSelection?.eventId===eventSelect.value&&[...championSelect.options].some(option=>option.value===externalSelection.championName))championSelect.value=externalSelection.championName;
     championSelect.disabled=!championSelect.options.length;
     renderVariants();
   }
@@ -222,7 +223,7 @@ export function mountEventPlanner(clearTarget){
       eventSelect.append(option);
     }
     const defaultId=defaultEventId(visible);
-    const preferred=preferCurrent||!selectionExplicit?defaultId:previous;
+    const preferred=externalSelection?.eventId??(preferCurrent||!selectionExplicit?defaultId:previous);
     if([...eventSelect.options].some(option=>option.value===preferred))eventSelect.value=preferred;
     else if(defaultId)eventSelect.value=defaultId;
     eventSelect.title=activeEvent()?.isSpoiler?'Upcoming preview is tentative. Recurring roster details may reflect previous editions.':'Published event roster';
@@ -255,6 +256,11 @@ export function mountEventPlanner(clearTarget){
   }
 
   spoilers.checked=true;
+  document.addEventListener('roster:event-selected',event=>{
+    externalSelection=event.detail;selectionExplicit=true;spoilers.checked=event.detail.spoilers;
+    fillEvents(library);
+  });
+  document.addEventListener('roster:events-updated',event=>fillEvents(event.detail));
   spoilers.addEventListener('change',()=>{
     fillEvents(library);
     if(spoilers.checked&&!snapshot)loadLibrary('POST',true);
