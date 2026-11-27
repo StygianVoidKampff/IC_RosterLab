@@ -1,9 +1,11 @@
+import {useSpoilers} from './use-spoilers.jsx';
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {latestSnapshot} from './domain.mjs';
 const fold=value=>String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const sections=['Overview','Abilities','Specializations','Equipment','Feats'];
 export function ChampionReference({data,accountId,championRequest}){
-  const [library,setLibrary]=useState(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[selected,setSelected]=useState(null),[section,setSection]=useState('Overview'),[ownedOnly,setOwnedOnly]=useState(false),[spoilers,setSpoilers]=useState(true);
+  const [library,setLibrary]=useState(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[selected,setSelected]=useState(null),[section,setSection]=useState('Overview'),[ownedOnly,setOwnedOnly]=useState(false);
+  const spoilers=useSpoilers();
   const search=useRef(null),account=data.accounts.find(a=>a.id===accountId);
   const owned=new Map((latestSnapshot(data,accountId)?.champions??[]).filter(c=>c.owned).map(c=>[c.id,c]));
   async function load(){setError('');try{const response=await fetch('/api/local/champion-reference');const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load champion reference.');setLibrary(result);}catch(e){setError(e.message);}}
@@ -12,7 +14,7 @@ export function ChampionReference({data,accountId,championRequest}){
     if(!championRequest||!library)return;
     const champion=library.champions.find(c=>[c.name,c.fullName,c.shortName].some(name=>fold(name)===fold(championRequest.name)));
     setQuery(champion?.name??championRequest.name);setSelected(champion?.id??null);
-    setOwnedOnly(false);setSpoilers(true);setSection('Overview');
+    setOwnedOnly(false);setSection('Overview');
   },[championRequest?.revision,library]);
   const results=useMemo(()=>{
     const needle=fold(query);
@@ -29,7 +31,7 @@ export function ChampionReference({data,accountId,championRequest}){
   }
   return <section className="champion-reference" aria-label="Champion reference">
     <header className="reference-toolbar"><div><h1>Champion reference</h1><span>Champion details · {account?.label}</span></div></header>
-    <div className="reference-layout"><aside className="reference-sidebar"><div className="reference-search"><label htmlFor="champion-search">Find a champion</label><input ref={search} id="champion-search" type="search" placeholder="Name…" value={query} onChange={e=>{setQuery(e.target.value);setSection('Overview');}} onKeyDown={searchKey} autoComplete="off"/><div className="reference-filters"><label><input type="checkbox" checked={ownedOnly} onChange={e=>setOwnedOnly(e.target.checked)}/>Owned only</label><label><input type="checkbox" checked={spoilers} onChange={e=>setSpoilers(e.target.checked)}/>Spoilers</label></div><span className="reference-count">{library?`${results.length} champions`:'Loading reference…'}</span></div>
+    <div className="reference-layout"><aside className="reference-sidebar"><div className="reference-search"><label htmlFor="champion-search">Find a champion</label><input ref={search} id="champion-search" type="search" placeholder="Name…" value={query} onChange={e=>{setQuery(e.target.value);setSection('Overview');}} onKeyDown={searchKey} autoComplete="off"/><div className="reference-filters"><label><input type="checkbox" checked={ownedOnly} onChange={e=>setOwnedOnly(e.target.checked)}/>Owned only</label></div><span className="reference-count">{library?`${results.length} champions`:'Loading reference…'}</span></div>
       <div className="reference-list" aria-label="Champion search results">{results.map(c=><button key={c.id} aria-pressed={c.id===champion?.id} onClick={()=>choose(c.id)}><span>{c.name}<small>{c.roles||'Role unavailable'}</small></span><span className="reference-seat">{c.seat??'?'}</span>{owned.has(c.id)&&<span className="reference-owned-dot" title={`Owned on ${account?.label}`} aria-label="Owned"/>}</button>)}</div>
     </aside><div className="reference-detail">{error?<div className="reference-empty"><p role="status">{error}</p><button onClick={load}>Retry</button></div>:!library?<p className="reference-empty">Loading champion reference…</p>:!champion?<p className="reference-empty">No champions match your search.</p>:<>
       <header className="reference-hero"><img key={champion.id} src={champion.portrait} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.visibility='hidden';}}/><div><div className="reference-eyebrow">Seat {champion.seat??'?'} · {champion.roles}{champion.spoiler?' · Preview':''}</div><h2>{champion.fullName}</h2><p>{[champion.species,champion.classes,champion.alignment].filter(Boolean).join(' · ')}</p></div><span className={'reference-account-badge'+(owned.has(champion.id)?' owned':'')}>{owned.has(champion.id)?'Owned':'Not owned'} on {account?.label}{gear.length>0&&<small>Avg item level {Math.ceil(gear.reduce((n,g)=>n+g.item_level,0)/gear.length)}</small>}</span></header>

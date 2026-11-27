@@ -1,3 +1,4 @@
+import {useSpoilers} from './use-spoilers.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {VariantRequirements} from './variant-requirements.jsx';
@@ -12,7 +13,9 @@ async function jsonRequest(url,options){
   return body;
 }
 export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents,onInspectChampion,generalRequest}){
-  const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[spoilers,setSpoilers]=useState(true),[error,setError]=useState(''),[syncing,setSyncing]=useState(false);
+  const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[error,setError]=useState(''),[syncing,setSyncing]=useState(false);
+  const spoilers=useSpoilers();
+  const visibleReference=(reference?.champions??[]).filter(c=>spoilers||!c.spoiler);
   const [championsByEdition,setChampionsByEdition]=useState({});
   const [workspaceView,setWorkspaceView]=useState('eligibility');
   useEffect(()=>setWorkspaceView('eligibility'),[generalRequest]);
@@ -52,10 +55,10 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
   }catch(e){setError(e.message);}finally{setSyncing(false);}}
   return <section className="shared-event-context event-plan-accordion" data-expanded={expanded} aria-label="Shared event planning">
     <button type="button" className="event-plan-collapse" aria-label={expanded?'Collapse event plan':'Expand event plan'} aria-expanded={expanded} onClick={togglePanel} aria-controls="event-plan-accordion-fields event-plan-accordion-picks" title={expanded?'Collapse event plan':'Expand event plan'}><span className="event-plan-chevron" aria-hidden="true"/></button>
-    <header className="event-plan-header" id="event-plan-accordion-fields"><span className="event-plan-frame-heading">{event?.name??'Event plan'}</span><select aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>setEdition(e.target.value)}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select><label><input type="checkbox" checked={spoilers} onChange={e=>setSpoilers(e.target.checked)}/>Spoilers</label><button type="button" className="shared-event-sync" disabled={syncing} onClick={sync}>{syncing?'Syncing…':'Sync events'}</button></header>
+    <header className="event-plan-header" id="event-plan-accordion-fields"><span className="event-plan-frame-heading">{event?.name??'Event plan'}</span><select aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>setEdition(e.target.value)}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select><button type="button" className="shared-event-sync" disabled={syncing} onClick={sync}>{syncing?'Syncing…':'Sync events'}</button></header>
     {error&&<p className="event-plan-error" role="alert">{error}</p>}
-    {active&&workspaceContainer&&reference&&workspaceView==='eligibility'&&createPortal(<section className="general-eligibility-workspace"><EligibilityViews value={workspaceView} onChange={setWorkspaceView}/><EligibilityCrosswalk key={accountId} data={data} accountId={accountId} champions={reference.champions} event={event} eventChampion={selectedEventChampion} onChooseContext={expandPanel} onChooseChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/></section>,workspaceContainer)}
-    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Sync events to begin.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={reference.champions} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
+    {active&&workspaceContainer&&reference&&workspaceView==='eligibility'&&createPortal(<section className="general-eligibility-workspace"><EligibilityViews value={workspaceView} onChange={setWorkspaceView}/><EligibilityCrosswalk key={accountId} data={data} accountId={accountId} champions={visibleReference} event={event} eventChampion={selectedEventChampion} onChooseContext={expandPanel} onChooseChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/></section>,workspaceContainer)}
+    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Sync events to begin.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
   </section>;
 }
 function PlanLoader(props){

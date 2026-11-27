@@ -1,3 +1,4 @@
+import {getSpoilersPreference,subscribeSpoilersPreference} from './feature-state.mjs';
 import {variantRestrictions} from './variant-restrictions.mjs';
 
 export function defaultEventId(events,now=Date.now()){
@@ -256,7 +257,12 @@ export function mountEventPlanner(clearTarget){
     finally{sync.disabled=false;spoilers.disabled=false;}
   }
 
-  spoilers.checked=true;
+  spoilers.checked=getSpoilersPreference();
+  subscribeSpoilersPreference(enabled=>{
+    spoilers.checked=enabled;
+    fillEvents(library);
+    if(enabled&&!snapshot)void loadLibrary('POST',true);
+  });
   document.addEventListener('roster:event-selected',event=>{
     externalSelection=event.detail;selectionExplicit=true;spoilers.checked=event.detail.spoilers;
     fillEvents(library);

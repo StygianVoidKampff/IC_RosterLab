@@ -13,3 +13,12 @@ Connections are available at `/settings`. The already approved root `.env.local`
 Local journals use an atomic file-backed adapter under ignored `private/local-store/`, keeping the same revision checks as the hosted journal. Hosted journals are separate: export them with the existing journal Export button before moving to the local app. Exports contain event data, not credentials. Keep this development server local; it is not a multi-user deployment or a general network authentication system.
 
 OpenAI requests still leave the computer for inference, and opt-in spoiler requests fetch the named sources. Local storage does not mean offline inference. Simple roster lookups do not use the API.
+
+
+### Browser display preferences
+
+Settings > Display preferences > Show spoilers controls event previews and
+unreleased champion reference/eligibility entries across the app. It defaults to
+on and persists under `ic-roster-lab.preferences.spoilers` in local storage for
+all accounts in that browser origin. Changes propagate to open tabs through the
+storage event; no account sync or server credential storage is involved.
