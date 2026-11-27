@@ -5,7 +5,7 @@ import {VariantRequirements} from './variant-requirements.jsx';
 import {VariantCandidates} from './variant-eligibility.jsx';
 import {EligibilityCrosswalk} from './eligibility-crosswalk.jsx';
 import {defaultEventId} from '../dist/event-planner.mjs';
-import {EVENT_MARKINGS,eventChampionKey,eventEdition,compareEventSquads,markEventChampion,eventPlanSlots,isEventPick,eventMarkingLabel} from '../dist/event-plan.mjs';
+import {EVENT_MARKINGS,eventChampionKey,eventEdition,compareEventSquads,sortEventPicks,markEventChampion,eventPlanSlots,isEventPick,eventMarkingLabel} from '../dist/event-plan.mjs';
 
 async function jsonRequest(url,options){
   const response=await fetch(url,options),body=await response.json();
@@ -49,7 +49,7 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
   const selectedEventChampion=event?.champions.find(c=>eventChampionKey(c)===championsByEdition[eventEdition(event)])??event?.champions[0];
   useEffect(()=>{if(event&&selectedEventChampion)document.dispatchEvent(new CustomEvent('roster:event-selected',{detail:{eventId:event.id,championName:selectedEventChampion.name,spoilers}}));},[event?.id,selectedEventChampion?.name,spoilers]);
   useEffect(()=>{
-    if(!active||!event?.champions.length)return;
+    if(!active||workspaceView!=='eligibility'||!event?.champions.length)return;
     const cycle=keyboard=>{
       if(keyboard.defaultPrevented||keyboard.altKey||keyboard.ctrlKey||keyboard.metaKey||keyboard.shiftKey)return;
       if(keyboard.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
@@ -61,7 +61,7 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
     };
     document.addEventListener('keydown',cycle);
     return ()=>document.removeEventListener('keydown',cycle);
-  },[active,event,selectedEventChampion]);
+  },[active,event,selectedEventChampion,workspaceView]);
   function openSquads(){setWorkspaceView('squads');onOpenEvents();}
   async function sync(){setSyncing(true);setError('');try{
     const result=await jsonRequest('/api/local/event-library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includeSpoilers:spoilers})});
@@ -118,6 +118,20 @@ function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspa
     return ()=>{alive.current=false;clearTimeout(timer.current);window.removeEventListener('beforeunload',leaving);void flush();};
   },[]);
   const champion=event.champions.find(c=>eventChampionKey(c)===selected)??event.champions[0],key=eventChampionKey(champion);
+  const orderedChampions=sortEventPicks(event.champions,decisions);
+  useEffect(()=>{
+    if(!active||workspaceView!=='squads'||!orderedChampions.length)return;
+    const cycle=keyboard=>{
+      if(keyboard.defaultPrevented||keyboard.altKey||keyboard.ctrlKey||keyboard.metaKey||keyboard.shiftKey)return;
+      if(keyboard.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+      if(keyboard.key!=='ArrowUp'&&keyboard.key!=='ArrowDown')return;
+      keyboard.preventDefault();
+      const index=orderedChampions.findIndex(c=>eventChampionKey(c)===selected),step=keyboard.key==='ArrowDown'?1:-1;
+      setSelected(eventChampionKey(orderedChampions[(index+step+orderedChampions.length)%orderedChampions.length]));
+    };
+    document.addEventListener('keydown',cycle);
+    return ()=>document.removeEventListener('keydown',cycle);
+  },[active,workspaceView,orderedChampions,selected]);
   const decision=decisions[key]??{marking:'Unplanned',note:'',variants:{}};
   const inspect=number=>setInspection(previous=>previous?.number===number?null:{number});
   const comparison=compareEventSquads(data,accountId,champion,reference,decision);
@@ -133,7 +147,7 @@ function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspa
     {saveError&&<div className="event-plan-error" role="alert">{saveError}{!conflict&&<button onClick={()=>{halt.current=false;void flush();}}>Retry save</button>}<button onClick={()=>{if(window.confirm('Discard the unsaved local draft and load the saved plan?')){pending.current=null;try{localStorage.removeItem(draftKey);}catch{}onReload();}}}>Reload saved plan</button></div>}
     {expanded?<div id="event-plan-accordion-picks" className="event-plan-picks shared-event-picks event-plan-expanded-picks" style={{'--event-pick-columns':Math.min(slots.length,6)}}>{slots.map(slot=><label key={slot.key??slot.number} data-pick-kind={slot.champion?slot.kind:undefined} title={slot.kind==='flex'?'Additional pick unlocked with event XP':slot.kind==='platinum'?'Optional Platinum purchase':'Free event pick'}><span>Pick {slot.number}<small className={'event-pick-flag '+slot.kind}>{slot.kind==='platinum'&&<PlatinumIcon/>}{slot.flag}</small></span><select aria-label={slot.kind==='platinum'?`Plan Platinum Buy ${slot.champion?.name??'additional champion'}`:`Plan ${eventMarkingLabel(slot.marking)}`} value={slot.key??''} onChange={e=>{if(e.target.value){mark(e.target.value,slot.marking);setSelected(e.target.value);setInspection(null);}else if(slot.key)mark(slot.key,'Unplanned');}}><option value="">Unassigned</option>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{findIdentity(reference,c)?.name??c.name}</option>)}</select>{slot.assignment_count>1&&<small>{slot.assignment_count} marked</small>}</label>)}<label className="event-platinum-toggle"><input type="checkbox" aria-label="Show Platinum Buy picker" checked={includePlatinum} onChange={e=>togglePlatinum(e.target.checked)}/>Add Platinum Buy picks</label></div>:<div id="event-plan-accordion-picks" className="event-plan-collapsed-picks" aria-label="Planned event picks">{slots.map(slot=>{const identity=slot.champion?findIdentity(reference,slot.champion):null,name=identity?.name??slot.champion?.name;return <button key={slot.key??slot.number} type="button" className="event-pick-chip" data-pick-kind={slot.champion?slot.kind:undefined} aria-pressed={Boolean(slot.key&&slot.key===selected)} aria-label={`Slot ${slot.number}, ${slot.flag}, ${name??'unassigned'}`} title={slot.kind==='flex'?'Flex pick: unlocked with event XP':slot.kind==='platinum'?'Optional Platinum Buy pick':'Free event pick'} onClick={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onInspectChampion?.(slot.champion);}else onExpand();}} onDoubleClick={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onOpenEvents();}}}><span className="event-pick-number">{slot.number}</span><EventPickPortrait key={identity?.id??slot.number} identity={identity} name={name}/><span className="event-pick-chip-label"><span>{name??'Unassigned'}</span><small className={'event-pick-flag '+slot.kind}>{slot.kind==='platinum'&&<PlatinumIcon/>}{slot.flag}{slot.assignment_count>1?` / ${slot.assignment_count} marked`:''}</small></span></button>;})}</div>}
 
-    {active&&workspaceContainer&&workspaceView==='squads'&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><EligibilityViews value={workspaceView} onChange={onWorkspaceView}/><div className="event-plan-desk"><div className="event-plan-roster">{event.champions.map(c=>{
+    {active&&workspaceContainer&&workspaceView==='squads'&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><EligibilityViews value={workspaceView} onChange={onWorkspaceView}/><div className="event-plan-desk"><div className="event-plan-roster">{orderedChampions.map(c=>{
       const identity=findIdentity(reference,c),state=comparison.snapshot?.champions.find(s=>s.id===identity?.id),gear=state?.owned?state.gear:[];
       return <div key={eventChampionKey(c)} className="event-plan-row"><button type="button" aria-pressed={key===eventChampionKey(c)} onClick={()=>setSelected(eventChampionKey(c))}>{identity&&<img src={identity.portrait} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.visibility='hidden';}}/>}<span>{identity?.name??c.name}<small>Seat {c.seat??identity?.seat??'?'} · {state?.owned?`iLvl ${gear.length?Math.ceil(gear.reduce((n,g)=>n+g.item_level,0)/gear.length):'?'}`:'Not owned'}</small></span></button>{markingSelect(c)}</div>;
     })}</div>

@@ -8,6 +8,11 @@ export const isUniqueEventPick=marking=>isEventPick(marking)&&marking!=='Platinu
 export const eventMarkingLabel=marking=>/^Slot [1-4]$/.test(marking)?marking.replace('Slot ','Free pick '):marking==='Flex Slot'?'Flex pick (XP)':marking==='Platinum Buy'?'Platinum Buy pick':marking;
 const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export const eventChampionKey=champion=>({tanthalashalfelven:'tanis',talinuran:'talin',barrowinundurr:'barrowin',gazricknomrad:'gazrick'}[fold(champion.name)]??fold(champion.name));
+const EVENT_PICK_ORDER=['New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh','Unplanned'];
+export function sortEventPicks(champions,decisions){
+  const rank=champion=>{const index=EVENT_PICK_ORDER.indexOf(decisions[eventChampionKey(champion)]?.marking??'Unplanned');return index<0?EVENT_PICK_ORDER.length:index;};
+  return [...champions].sort((a,b)=>rank(a)-rank(b));
+}
 export const eventEdition=event=>`${fold(event.name)}-${String(event.start).slice(0,4)}`;
 export const emptyEventPlan=(accountId,event)=>({schema_version:1,account_id:accountId,event_id:event.id,edition:eventEdition(event),revision:0,updated_at:null,decisions:{}});
 export function eventPlanSlots(event,decisions,includePlatinum=false){

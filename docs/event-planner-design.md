@@ -111,3 +111,7 @@ eligibility and Event Picks, wrapping at the ends. On Formations, Left/Right
 cycles the squad tabs. Inputs, dropdowns, editable fields, open dialogs, modifier
 shortcuts and already-handled keys keep their normal keyboard behavior. Browsing
 does not change event decisions.
+
+Event Picks sorts by marking: New Champ, Free picks 1-4, Flex, Platinum,
+Future, Parked, Meh, Unplanned. Within a status, source order is retained.
+Up/Down follows this displayed order; changing a marking reorders immediately.
