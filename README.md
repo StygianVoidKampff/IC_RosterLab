@@ -16,6 +16,8 @@ Accounts with synced champions but no saved squads show a searchable roster with
 
 **Event plan** provides quick markings for every event champion, four numbered picks, planning notes, and saved squad choices for each of the three variants. Decisions autosave locally per account/event edition and survive event sync. Squad versions are pinned; eligibility and required feat changes are rechecked against the current account roster. See the [event planner design and behavior](docs/event-planner-design.md). This feature uses no AI calls and does not reactivate the paused Event Journal or DM Oracle.
 
+The **header chest** opens code discovery and redemption for the selected account. Find public codes, or paste a monthly batch of email codes and preview the extracted candidates locally. Only selected codes and the month are imported; email text/addresses/links are not sent to the server. Private imports and redemption history are Windows-encrypted under ignored local storage. Redemption is explicit, serial and account-scoped, with stop/retry controls and interrupted-outcome handling. It adds rewards without opening chests and uses no AI. See [chest code behavior](docs/chest-code-redeemer-investigation.md).
+
 ## Run the demo
 
 Use Python 3.8 or newer and Node.js 24. From the repository root, run these PowerShell commands:

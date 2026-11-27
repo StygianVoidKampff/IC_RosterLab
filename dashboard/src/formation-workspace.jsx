@@ -3,9 +3,14 @@ import {createRoot} from 'react-dom/client';
 import {ChampionReference} from './champion-reference.jsx';
 import {VariantEligibility} from './variant-eligibility.jsx';
 import {EventPlan} from './event-plan.jsx';
+import {ChestCodes} from './chest-codes.jsx';
 import {teamView,manualBenchmark,benchmark,portraitUrl,benchmarkLabels,benchSeats,accountRoster} from './domain.mjs';
 
 const roots=new WeakMap();
+export function renderChestCodes(container,props){
+  if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
+  roots.get(container).render(<ChestCodes key={props.account.id} {...props}/>);
+}
 const fmt=n=>n==null?'—':n.toLocaleString(undefined,{maximumFractionDigits:1});
 const gearFmt=n=>n==null?'—':n.toLocaleString(undefined,{useGrouping:false,maximumFractionDigits:1});
 export function clearFormationWorkspace(container){roots.get(container)?.unmount();roots.delete(container);container.replaceChildren();}

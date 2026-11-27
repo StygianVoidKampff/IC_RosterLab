@@ -7,7 +7,7 @@
     "start:local": "node --use-env-proxy scripts/local-server.mjs",
     "build": "node scripts/build.mjs",
     "build:ui": "node scripts/build-ui.mjs",
-    "test": "node --test domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs event-library.test.mjs game-server-sync.test.mjs sync-archive.test.mjs champion-reference.test.mjs variant-eligibility.test.mjs event-plan.test.mjs"
+    "test": "node --test domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs event-library.test.mjs game-server-sync.test.mjs sync-archive.test.mjs champion-reference.test.mjs variant-eligibility.test.mjs event-plan.test.mjs chest-codes.test.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

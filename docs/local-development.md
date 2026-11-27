@@ -1,5 +1,7 @@
 # Local IC Roster Lab
 
+Chest code endpoints live under `/api/local/chest-codes`. GET reads the selected account's safe queue/history; session/Origin-protected POST routes handle public discovery, code-only private imports, explicit redemption and cancellation. Encrypted histories and queues live in `private/chest-codes/accounts/`; the public catalog is shared separately. Email text is parsed only in the browser. Code operations archive full game responses through `private/sync-archive/` with safe response references in history. The existing roster reader exposes no new mutations. Development/end-to-end tests must mock redeem calls; no real code should be redeemed as a test. No AI endpoints are involved.
+
 Event selection plans use `/api/local/event-plans` and ignored `private/event-plans/`. GET loads an account/event plan; POST requires the normal local session and Origin checks plus the expected revision. Writes validate event champion keys, marking values, unique numbered slots, and formation/snapshot account ownership. Filenames are hashes of account UUID and annual event edition, so preview promotion keeps decisions while different years/accounts remain isolated. Pending browser drafts are scoped the same way. This storage is separate from the paused Event Journal and raw sync archives.
 
 Development now runs locally. No new Site publication is performed by the local server. The previous owner-private Site remains an older, separate copy.

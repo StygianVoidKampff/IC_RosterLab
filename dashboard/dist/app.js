@@ -1,4 +1,4 @@
-import {renderFormationWorkspace,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility} from './formation-workspace.mjs';
+import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility} from './formation-workspace.mjs';
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
 import {TEAM_ORDER,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
@@ -73,6 +73,7 @@ function render(){
   document.dispatchEvent(new CustomEvent('roster:context'));
 
   tabs();const main=$('#main');const snapshot=latestSnapshot(data,state.account);
+  renderChestCodes($('#chest-codes'),{data,account:data.accounts.find(a=>a.id===state.account)});
   const connections=document.querySelector('a[href^="/settings"]');
   if(connections)connections.href='/settings?account='+encodeURIComponent(state.account);
 

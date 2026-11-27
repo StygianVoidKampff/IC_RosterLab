@@ -11,6 +11,8 @@ import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {archiveGameSync} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
+import {createChestCodeService} from '../local/chest-code-service.mjs';
+import {createRedemptionSession} from '../local/code-redemption.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
 fs.mkdirSync(privateDir,{recursive:true});
@@ -55,6 +57,14 @@ async function gameCredentials(accountId){
   });
 }
 const rosterSyncs=new Map();
+const chestCodes=createChestCodeService(path.join(root,'private/chest-codes'),{
+  accountExists:id=>data.accounts.some(a=>a.id===id),
+  sessionFor:async accountId=>{
+    if(inCodespaces||process.platform!=='win32')throw Object.assign(Error('Code redemption currently requires the local Windows app.'),{status:400});
+    if(rosterSyncs.has(accountId))throw Object.assign(Error('Wait for this account’s roster sync to finish.'),{status:409});
+    return createRedemptionSession(await gameCredentials(accountId),{archive:response=>archiveGameSync(path.join(root,'private/sync-archive'),accountId,{kind:'chest_code_operation',...response})});
+  }
+});
 async function protectGameCredentials(value){
   if(process.platform!=='win32')throw Error('Local game credential storage currently requires Windows protection.');
   return new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString -String $v -AsPlainText -Force; ConvertFrom-SecureString -SecureString $s"],{windowsHide:true,stdio:['pipe','pipe','pipe']});let encrypted='';child.stdout.on('data',c=>encrypted+=c);child.stderr.resume();child.on('error',()=>reject(Error('Windows credential protection unavailable.')));child.on('close',code=>code===0&&encrypted.trim()?resolve(encrypted.trim()):reject(Error('Could not protect local credentials.')));child.stdin.end(JSON.stringify(value));});
@@ -87,6 +97,21 @@ http.createServer(async(req,res)=>{
       try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/chest-codes'&&req.method==='GET'){
+      try{const accountId=url.searchParams.get('account_id');send(res,200,{...await chestCodes.view(accountId),connected:!!gameStatus().find(a=>a.id===accountId)?.connected,local_redemption:!inCodespaces&&process.platform==='win32'});}
+      catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not read the protected code history.'});}return;
+    }
+    if(url.pathname.startsWith('/api/local/chest-codes/')&&req.method==='POST'){
+      try{
+        const input=JSON.parse(body.toString()),action=url.pathname.split('/').at(-1);
+        if(action==='import')send(res,200,await chestCodes.importCodes(input));
+        else if(action==='redeem')send(res,202,await chestCodes.start(input));
+        else if(['discover','cancel'].includes(action)&&input&&Object.keys(input).length===1&&data.accounts.some(a=>a.id===input.account_id)){
+          if(action==='cancel')send(res,200,chestCodes.cancel(input.account_id));
+          else send(res,200,{...await chestCodes.discover(),...await chestCodes.view(input.account_id)});
+        }else send(res,400,{error:'Invalid chest-code action.'});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'The code operation could not finish. Check Connections or retry; review unknown results before redeeming again.'});}return;
+    }
     if(url.pathname==='/api/local/event-plans'&&(req.method==='GET'||req.method==='POST')){
       try{
         const input=req.method==='POST'?JSON.parse(body.toString()):Object.fromEntries(url.searchParams);
@@ -102,6 +127,7 @@ http.createServer(async(req,res)=>{
       const input=JSON.parse(body.toString());
       if(!input||Object.keys(input).length!==1||!data.accounts.some(a=>a.id===input.account_id)){send(res,400,{error:'Choose a local account to sync.'});return;}
       const accountId=input.account_id;
+      if(chestCodes.active(accountId)){send(res,409,{error:'Wait for this account’s code redemption to finish before syncing its roster.'});return;}
       try{
         if(!rosterSyncs.has(accountId)){
           const pending=(async()=>{

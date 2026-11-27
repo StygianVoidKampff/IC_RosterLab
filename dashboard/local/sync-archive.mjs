@@ -20,10 +20,10 @@ function windowsProtection(value,decrypt=false){
     child.stdin.on('error',()=>{});child.stdin.end(value);
   });
 }
-const protect=async text=>windowsProtection(Buffer.from(text,'utf8').toString('base64'));
-const unprotect=async text=>Buffer.from(await windowsProtection(text,true),'base64').toString('utf8');
+export const protectLocalText=async text=>windowsProtection(Buffer.from(text,'utf8').toString('base64'));
+export const unprotectLocalText=async text=>Buffer.from(await windowsProtection(text,true),'base64').toString('utf8');
 
-export async function archiveGameSync(directory,accountId,response,{encrypt=protect,now=Date.now}={}){
+export async function archiveGameSync(directory,accountId,response,{encrypt=protectLocalText,now=Date.now}={}){
   const id=crypto.randomUUID(),account=component(accountId);
   const envelope={archive_version:1,sync_id:id,account_id:account,imported_at:new Date(now()).toISOString(),source_id:'idle_champions_server',response};
   const encrypted=await encrypt(JSON.stringify(envelope));
@@ -36,7 +36,7 @@ export async function archiveGameSync(directory,accountId,response,{encrypt=prot
 }
 
 // Server-side use only. No raw-response browser or Oracle endpoint is exposed.
-export async function readArchivedGameSync(directory,accountId,syncId,{decrypt=unprotect}={}){
+export async function readArchivedGameSync(directory,accountId,syncId,{decrypt=unprotectLocalText}={}){
   const account=component(accountId),id=component(syncId);
   const envelope=JSON.parse(await decrypt(fs.readFileSync(path.join(directory,account,id+'.dpapi'),'utf8')));
   if(envelope.account_id!==account||envelope.sync_id!==id||envelope.archive_version!==1)throw Error('Sync archive identity mismatch.');
