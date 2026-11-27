@@ -24,6 +24,7 @@ def main():
     defs['source']=obj(id=S,name=S,website=S,credit=S)
     defs['champion']=obj(id=N,name=S,seat=nullable(N),roles=nullable(arr(S)),portrait_url=nullable(S),source_id=S)
     defs['state']=obj(id=N,owned=B,gear=arr(ref('gear')))
+    defs['state']['properties']['empty_slots']=arr({'type':'integer','minimum':1,'maximum':6})
     # Additive: older snapshots have no verified feat inventory.
     defs['state']['properties']['feats']=obj(slots=N,equipped_ids=arr(N),owned=arr(obj(id=N,name=S,stat_bonuses=arr(N),alignment=nullable(S))))
     defs['snapshot']=scoped(provenance=ref('provenance'),champions=arr(ref('state')),resources=obj(scales=nullable(N),reforge_cost=nullable(N),source_id=S,observed_at=nullable(S)))

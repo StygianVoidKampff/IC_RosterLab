@@ -56,6 +56,8 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
   if(!project.accounts.some(a=>a.id===accountId))fail('Unknown account.');
   if(!Array.isArray(details?.heroes)||!Array.isArray(details?.loot)||!Array.isArray(definitions?.hero_defines)||!Array.isArray(definitions?.legendary_effect_defines)||!details.legendary_details?.legendary_items)fail('Incomplete game server response. Your saved roster is unchanged.');
   const next=structuredClone(project),catalog=new Map(next.champions.map(c=>[c.id,c]));
+  const previousSnapshot=next.snapshots.filter(s=>s.account_id===accountId).sort((a,b)=>a.provenance.imported_at.localeCompare(b.provenance.imported_at)).at(-1);
+  const previousStates=new Map((previousSnapshot?.champions??[]).map(c=>[c.id,c]));
   const heroes=new Map(definitions.hero_defines.map(h=>[Number(h.id),h]));
   const effects=new Map(definitions.legendary_effect_defines.map(e=>[Number(e.id),e]));
   const featDefs=new Map((definitions.hero_feat_defines??[]).map(f=>[Number(f.id),f]));
@@ -81,13 +83,16 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
     if(!owned.has(identity.id))return {id:identity.id,owned:false,gear:[]};
     const gear=Array.from({length:6},(_,index)=>{
       const slot=index+1,item=items.get(`${identity.id}/${slot}`);
-      if(!item)fail('An owned champion has incomplete gear data. Your saved roster is unchanged.');
       const leg=details.legendary_details.legendary_items[String(identity.id)]?.[String(slot)];
+      if(!item){
+        if(leg||previousStates.get(identity.id)?.gear.some(g=>g.slot===slot))fail(`The response has incomplete gear data for ${identity.name}, slot ${slot}, which was previously equipped. Your saved roster is unchanged.`);
+        return null;
+      }
       let legendary=null;
       if(leg){const level=integer(leg.level,1,100),definition=effects.get(integer(leg.effect_id,1));legendary={legendary_level:level,effect:effectText(definition,level),base_effect:effectText(definition,1)};}
       return {slot,item_level:integer(item.enchant)+1,legendary};
-    });
-    const state={id:identity.id,owned:true,gear},hero=accountHeroes.get(identity.id);
+    }).filter(Boolean);
+    const state={id:identity.id,owned:true,gear,empty_slots:Array.from({length:6},(_,i)=>i+1).filter(slot=>!gear.some(g=>g.slot===slot))},hero=accountHeroes.get(identity.id);
     if(Array.isArray(hero.unlocked_feats)&&Array.isArray(hero.active_feats)&&hero.feat_slots!=null&&Array.isArray(definitions.hero_feat_defines)){
       const ownedIds=[...new Set(hero.unlocked_feats.map(id=>integer(id,1)))],equippedIds=hero.active_feats.filter(id=>Number(id)>0).map(id=>integer(id,1));
       if(equippedIds.some(id=>!ownedIds.includes(id)))fail('An equipped feat is missing from the owned inventory. Your saved roster is unchanged.');

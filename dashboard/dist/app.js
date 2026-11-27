@@ -128,15 +128,18 @@ function mountVariantTargets(){
   const scroll=strip.querySelector('.variant-scroll');
   const popup=strip.querySelector('.variant-coverage');
   const targets=[...scroll.querySelectorAll('button')];
-  let selected=-1,hovered=-1,focused=-1;
+  let selected=-1,hovered=-1,focused=-1,pointer=null;
 
   function positionPopup(){
     if(popup.hidden)return;
-    const anchor=targets[hovered>=0?hovered:focused].getBoundingClientRect();
-    const bounds=strip.getBoundingClientRect();
-    const width=popup.offsetWidth;
-    const center=anchor.left+anchor.width/2-bounds.left;
-    popup.style.left=`${Math.max(0,Math.min(center-width/2,bounds.width-width))}px`;
+    const target=targets[hovered>=0?hovered:focused];
+    if(!target)return;
+    const anchor=target.getBoundingClientRect();
+    const x=hovered>=0&&pointer?pointer.x:anchor.left+anchor.width/2;
+    const y=hovered>=0&&pointer?pointer.y:anchor.bottom;
+    popup.style.left=`${Math.max(8,Math.min(x+12,window.innerWidth-popup.offsetWidth-8))}px`;
+    popup.style.top=`${y+14}px`;
+    popup.style.maxHeight=`${Math.max(0,window.innerHeight-y-22)}px`;
   }
 
   function showCoverage(){
@@ -184,8 +187,12 @@ function mountVariantTargets(){
     target.setAttribute('aria-label',`${dps} minimum DPS, Zone ${zone}, Variant ${variant} Tier ${tier}`);
     target.addEventListener('pointerenter',event=>{
       if(event.pointerType==='touch')return;
-      hovered=index;
+      hovered=index;pointer={x:event.clientX,y:event.clientY};
       showCoverage();
+    });
+    target.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch')return;
+      pointer={x:event.clientX,y:event.clientY};positionPopup();
     });
     target.addEventListener('focus',()=>{
       if(target.matches(':focus-visible'))focused=index;
@@ -202,15 +209,16 @@ function mountVariantTargets(){
   });
 
   strip.addEventListener('pointerleave',()=>{
-    hovered=-1;
+    hovered=-1;pointer=null;
     showCoverage();
   });
   order.addEventListener('pointerenter',()=>{
-    hovered=-1;
+    hovered=-1;pointer=null;
     showCoverage();
   });
   scroll.addEventListener('scroll',positionPopup);
   window.addEventListener('resize',positionPopup);
+  window.addEventListener('scroll',positionPopup,{passive:true});
 
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!popup.hidden){

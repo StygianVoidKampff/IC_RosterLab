@@ -54,8 +54,11 @@ def validate(project):
         for champion in snap['champions']:
             if champion['id'] not in catalog: raise ValueError('Unknown champion')
             slots = [g['slot'] for g in champion['gear']]
-            if champion['owned'] and sorted(slots) != [1,2,3,4,5,6]: raise ValueError('Owned champion needs six gear slots')
+            if champion['owned'] and len(slots) != 6 and 'empty_slots' not in champion: raise ValueError('Missing gear slots need explicit empty slot data')
             if len(slots) != len(set(slots)): raise ValueError('Duplicate gear slot')
+            if 'empty_slots' in champion:
+                empty = champion['empty_slots']
+                if not champion['owned'] or len(empty) != len(set(empty)) or sorted(slots + empty) != [1,2,3,4,5,6]: raise ValueError('Equipped and empty slots must partition six slots')
             if 'feats' in champion:
                 feats = champion['feats']
                 feat_ids = [f['id'] for f in feats['owned']]

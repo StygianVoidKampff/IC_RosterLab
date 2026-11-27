@@ -30,6 +30,21 @@ test('Incomplete and ambiguous game data is rejected before saving',()=>{
   const empty=sample();empty.details.heroes=[];assert.throws(()=>normalizeGameAccount(project,'steam',empty),/empty owned roster/);
 });
 
+test('Newly unlocked champions may have no gear or partial gear without invented item levels',()=>{
+  const fresh=structuredClone(project);
+  for(const snapshot of fresh.snapshots.filter(s=>s.account_id==='steam')){
+    const champion=snapshot.champions.find(c=>c.id===hero.id);if(champion){champion.owned=false;champion.gear=[];}
+  }
+  const input=sample();input.details.loot=[];input.details.legendary_details.legendary_items={};
+  let result=normalizeGameAccount(fresh,'steam',input);
+  let state=result.snapshot.champions.find(c=>c.id===hero.id);
+  assert.equal(state.owned,true);assert.deepEqual(state.gear,[]);assert.deepEqual(state.empty_slots,[1,2,3,4,5,6]);
+  input.details.loot=sample().details.loot.slice(0,2);
+  result=normalizeGameAccount(fresh,'steam',input);state=result.snapshot.champions.find(c=>c.id===hero.id);
+  assert.deepEqual(state.gear.map(g=>g.slot),[1,2]);assert.deepEqual(state.empty_slots,[3,4,5,6]);
+  assert.equal(state.gear[0].item_level,11);
+});
+
 test('Sync retains only safe account-specific feat inventory and normalized effects',()=>{
   const input=sample();
   Object.assign(input.details.heroes[0],{feat_slots:2,unlocked_feats:[6,7],active_feats:[6],user_id:'private-account-id'});
