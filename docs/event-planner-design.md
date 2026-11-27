@@ -87,8 +87,10 @@ The shared panel no longer repeats the champion-plus-marking chooser or a Compar
 The formation screen exposes a View champion requirements selector. It and the
 Eligibility champion selector share the inspected event champion in both
 directions, including after an event-library refresh. Inspection does not assign
-or save event picks. Clicking a planned portrait opens squad comparison with that
-champion selected.
+or save event picks. A single click on a planned portrait selects that champion while staying on the
+current page: Formations opens and updates variant targets, Champions opens its
+codex entry, and Eligibility updates its current comparison. A double-click opens
+Eligibility squad comparison for that champion. Neither action changes event picks.
 
 General eligibility and squad comparison display the same compact requirements
 component near the top: required champion and movement status, alignment, role,
@@ -97,3 +99,6 @@ inline. Unreviewed summaries remain explicitly unverified. Targets use the
 formation screen's canonical target scale, including variant-specific tier-one
 zone overrides. The existing formation target hover/pin highlighting and the
 12-seat eligibility crosswalk remain available.
+
+The shared event heading displays the short event name prominently in both
+collapsed and expanded states. The top bar retains the app logo and name.

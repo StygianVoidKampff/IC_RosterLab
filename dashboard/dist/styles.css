@@ -703,3 +703,9 @@ lab-footer{display:block}
 .requirements-targets>span{display:grid;gap:3px;font-size:10px;opacity:.9}
 .requirements-targets strong{font-weight:500;font-size:12px}
 .requirements-targets small{font-size:10px}
+
+/* App identity and selected event remain visible in the compact header. */
+.app-brand{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:18px;font-weight:500;letter-spacing:-.3px}
+.app-brand img{width:42px;height:36px;object-fit:contain}
+.shared-event-context.event-plan-accordion .event-plan-frame-heading{font-size:20px;line-height:1.2;font-weight:500}
+.event-pick-chip[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}

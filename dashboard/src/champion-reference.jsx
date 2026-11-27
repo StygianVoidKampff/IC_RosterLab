@@ -2,12 +2,18 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {latestSnapshot} from './domain.mjs';
 const fold=value=>String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const sections=['Overview','Abilities','Specializations','Equipment','Feats'];
-export function ChampionReference({data,accountId}){
+export function ChampionReference({data,accountId,championRequest}){
   const [library,setLibrary]=useState(null),[error,setError]=useState(''),[query,setQuery]=useState(''),[selected,setSelected]=useState(null),[section,setSection]=useState('Overview'),[ownedOnly,setOwnedOnly]=useState(false),[spoilers,setSpoilers]=useState(true);
   const search=useRef(null),account=data.accounts.find(a=>a.id===accountId);
   const owned=new Map((latestSnapshot(data,accountId)?.champions??[]).filter(c=>c.owned).map(c=>[c.id,c]));
   async function load(){setError('');try{const response=await fetch('/api/local/champion-reference');const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load champion reference.');setLibrary(result);}catch(e){setError(e.message);}}
   useEffect(()=>{void load();search.current?.focus();},[]);
+  useEffect(()=>{
+    if(!championRequest||!library)return;
+    const champion=library.champions.find(c=>[c.name,c.fullName,c.shortName].some(name=>fold(name)===fold(championRequest.name)));
+    setQuery(champion?.name??championRequest.name);setSelected(champion?.id??null);
+    setOwnedOnly(false);setSpoilers(true);setSection('Overview');
+  },[championRequest?.revision,library]);
   const results=useMemo(()=>{
     const needle=fold(query);
     return (library?.champions??[]).filter(c=>(spoilers||!c.spoiler)&&(!ownedOnly||owned.has(c.id))&&(!needle||[c.name,c.fullName,c.shortName].some(name=>fold(name).includes(needle))));

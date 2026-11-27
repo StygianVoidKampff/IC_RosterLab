@@ -97,6 +97,7 @@ export function mountEventPlanner(clearTarget){
     if(!open)closeRules();
   }
   toggle.addEventListener('click',()=>setExpanded(body.hidden));
+  document.addEventListener('roster:show-variant-targets',()=>setExpanded(true));
   document.addEventListener('pointerdown',event=>{
     if(rulesButton&&!rulesPopup.contains(event.target)&&!rulesButton.closest('td').contains(event.target))closeRules();
   });
