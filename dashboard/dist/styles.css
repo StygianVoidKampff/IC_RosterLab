@@ -709,3 +709,5 @@ lab-footer{display:block}
 .app-brand img{width:42px;height:36px;object-fit:contain}
 .shared-event-context.event-plan-accordion .event-plan-frame-heading{font-size:20px;line-height:1.2;font-weight:500}
 .event-pick-chip[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+
+.topbar .account-controls>.header-account-picker{min-width:105px;width:110px;flex-shrink:0;font-size:12px;padding:8px 27px 8px 10px}
