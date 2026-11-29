@@ -8,7 +8,7 @@ import {teamView,manualBenchmark,benchmark,portraitUrl,benchmarkLabels,benchSeat
 const roots=new WeakMap();
 export function renderChestCodes(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
-  roots.get(container).render(<ChestCodes key={props.account.id} {...props}/>);
+  roots.get(container).render(<ChestCodes {...props}/>);
 }
 const fmt=n=>n==null?'—':n.toLocaleString(undefined,{maximumFractionDigits:1});
 const gearFmt=n=>n==null?'—':n.toLocaleString(undefined,{useGrouping:false,maximumFractionDigits:1});

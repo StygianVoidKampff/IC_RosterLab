@@ -720,3 +720,14 @@ lab-footer{display:block}
 .event-pick-flag.platinum{border-bottom-color:#88cde4}
 
 .event-platinum-icon{width:14px;height:14px;vertical-align:-3px;margin-right:3px;flex-shrink:0}
+
+.chest-redeem-actions,.chest-account-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chest-redeem-actions .chest-icon{width:23px;height:23px;vertical-align:middle;margin-right:5px}
+.chest-redeem-actions small{font-size:11px;color:var(--muted)}
+.chest-account-filters button[aria-pressed=true]{border-color:var(--accent);background:var(--soft)}
+.chest-account-imports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.chest-account-import{padding:12px;border:1px solid var(--border);border-radius:8px}
+.chest-account-import h3{font-size:15px;font-weight:500;margin:0 0 10px}
+.chest-account-import textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
+.chest-account-import>small{display:block;margin-top:8px;color:var(--muted)}
+.chest-dialog-footer{display:flex;gap:12px;flex-wrap:wrap}

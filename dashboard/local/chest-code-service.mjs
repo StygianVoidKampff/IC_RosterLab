@@ -67,7 +67,7 @@ export function createChestCodeService(directory,{accountExists,sessionFor,fetch
     });
   }
   async function start(input){
-    if(!exact(input,['account_id','codes','retry'])||!Array.isArray(input.codes)||!input.codes.length||input.codes.length>100||typeof input.retry!=='boolean')fail('Select between 1 and 100 codes to redeem.');
+    if(!exact(input,['account_id','codes','retry'])||!Array.isArray(input.codes)||!input.codes.length||input.codes.length>1000||typeof input.retry!=='boolean')fail('Select between 1 and 1000 codes to redeem.');
     checkAccount(input.account_id);if(jobs.has(input.account_id))fail('This account already has a redemption batch running.',409);
     // Reserve before awaiting storage to prevent concurrent duplicate batches.
     const job={id:crypto.randomUUID(),account_id:input.account_id,total:0,completed:0,started_at:stamp(),message:'Connecting…'};jobs.set(input.account_id,job);

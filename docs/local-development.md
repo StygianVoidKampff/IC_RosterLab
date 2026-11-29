@@ -48,3 +48,24 @@ for background event pulls. Open tabs check locally every minute and on becoming
 visible, then update their roster, event, reference and code views from cached
 data. Per-account sync in Connections and explicit source buttons remain available.
 Public discovery preserves private imports, redemption results and running batches.
+
+
+### Chest codes across accounts
+
+The header chest opens All accounts by default, independent of the main account
+selector. Ready and History show account-labelled rows, with optional Steam/Epic
+filters. Redeem for all accounts starts separate explicit batches for the selected
+eligible codes on connected, idle accounts. Its count sums account-code pairs: one
+public code selected on two accounts counts as two redemptions. Account-specific
+redeem and Stop buttons remain available, with individual and combined progress.
+Failures starting one account do not replay or cancel another account's batch.
+Successful/claimed history is excluded; uncertain retries require explicit selection
+and confirmation. Per-account redemption accepts up to 1,000 codes per batch.
+
+Import email codes shows separate named account panes, allowing both monthly lists
+to be reviewed together and imported with one action. Every request retains its
+explicit account UUID; raw email text is never sent or stored. A failed account's
+review list is preserved for retry, while successfully imported lists are cleared.
+Private imports and histories retain their existing encrypted account-specific
+storage. UI tests must intercept every chest mutation path (including nested
+`/import`, `/redeem`, and `/cancel` paths) before interacting with these actions.

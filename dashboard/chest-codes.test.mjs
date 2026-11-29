@@ -13,6 +13,20 @@ const protect=async value=>'protected:'+Buffer.from(value).toString('base64'),un
 const options={accountExists:id=>['steam','epic'].includes(id),protect,unprotect,delay:0,wait:async()=>{},fetchPublic:async()=>new Response(html),sessionFor:async()=>({redeem:async()=>({status:'redeemed',rewards:[{kind:'chest',id:282,count:1}]})})};
 async function fixture(run){const directory=fs.mkdtempSync(path.join(os.tmpdir(),'chest-codes-'));try{await run(directory);}finally{fs.rmSync(directory,{recursive:true,force:true});}}
 
+test('Combined account batches retain independent queues and support more than 100 ready codes',async()=>fixture(async directory=>{
+  const calls={steam:[],epic:[]},privateCodes=Array.from({length:100},(_,i)=>'BULK'+String(i).padStart(8,'0'));
+  const service=createChestCodeService(directory,{...options,sessionFor:async accountId=>({redeem:async code=>{calls[accountId].push(code);return {status:'redeemed',rewards:[]};}})});
+  await service.discover();await service.importCodes({account_id:'steam',codes:privateCodes,batch_month:'2026-11'});
+  await service.importCodes({account_id:'epic',codes:[otherCode],batch_month:'2026-11'});
+  const batches=await Promise.all([service.start({account_id:'steam',codes:[code,...privateCodes],retry:false}),service.start({account_id:'epic',codes:[code,otherCode],retry:false})]);
+  assert.equal(batches.reduce((n,b)=>n+b.total,0),103);
+  await Promise.all(['steam','epic'].map(id=>service.waitForIdle(id)));
+  assert.equal(calls.steam.length,101);assert.deepEqual(calls.epic,[code,otherCode]);
+  assert.ok((await service.view('steam')).codes.every(c=>c.status==='redeemed'));
+  assert.equal((await service.view('epic')).codes.some(c=>privateCodes.includes(c.code)),false);
+  await assert.rejects(service.start({account_id:'steam',codes:Array(1001).fill(code),retry:false}),/1000/);
+}));
+
 test('Code parsing preserves symbols, excludes emails/links and never slices longer tokens',()=>{
   assert.equal(normalizeChestCode('aaaa-bbbb-cccc'),code);assert.equal(normalizeChestCode('AAAABBBBCCCCD'),null);
   assert.deepEqual(extractChestCodes('Codes: AAAA-BBBB-CCCC, DDDD-EEEE-FFFF. AAAA-BBBB-CCCC\nhttps://example.test/GGGG-HHHH-IIII\nAAAABBBBCCCC@example.test\nXXXXXXXXXXXXXXXXXXXX'),[code,privateCode]);
