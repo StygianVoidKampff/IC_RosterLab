@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {isIPv4} from 'node:net';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createWorker} from '../worker/index.mjs';
@@ -22,6 +23,23 @@ const port=Number(process.env.IC_ROSTER_PORT??4176);
 const localHost=`127.0.0.1:${port}`;
 const localOrigin=`http://${localHost}`;
 const inCodespaces=process.env.CODESPACES==='true';
+const lanAddressFile=path.join(privateDir,'lan-address');
+const lanAddress=process.env.IC_ROSTER_LAN_ADDRESS??(
+  !inCodespaces&&fs.existsSync(lanAddressFile)?fs.readFileSync(lanAddressFile,'utf8').trim():undefined
+);
+if(lanAddress&&(inCodespaces||!isIPv4(lanAddress)||!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(lanAddress))){
+  throw Error('IC_ROSTER_LAN_ADDRESS must be a private IPv4 address on this computer.');
+}
+const lanHost=lanAddress?`${lanAddress}:${port}`:null;
+const lanPasswordFile=path.join(privateDir,'lan-password');
+let lanAuthorization;
+if(lanHost){
+  try{fs.writeFileSync(lanPasswordFile,crypto.randomBytes(24).toString('base64url'),{flag:'wx',mode:0o600});}
+  catch(error){if(error.code!=='EEXIST')throw error;}
+  const password=fs.readFileSync(lanPasswordFile,'utf8').trim();
+  if(!/^[\x20-\x7e]{1,256}$/.test(password))throw Error('The LAN password must be one line of printable ASCII.');
+  lanAuthorization=Buffer.from('Basic '+Buffer.from('roster:'+password).toString('base64'));
+}
 const {CODESPACE_NAME:codespaceName,GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:forwardingDomain}=process.env;
 if(inCodespaces&&(!/^[a-z0-9][a-z0-9-]*$/i.test(codespaceName??'')||
   !/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(forwardingDomain??''))){
@@ -97,16 +115,26 @@ const dailyRefresh=createDailyRefresh(path.join(privateDir,'daily-refresh.json')
 })});
 function refreshInBackground(){void dailyRefresh.run().catch(()=>console.error('Daily refresh could not complete. Saved data retained.'));}
 const dailyTimer=setInterval(refreshInBackground,15*60*1000);dailyTimer.unref();
-http.createServer(async(req,res)=>{
+async function handleRequest(req,res){
   try{
     const host=req.headers.host;
+    const onLan=req.socket.localAddress===lanAddress;
+    if(onLan){
+      if(host!==lanHost){send(res,403,{error:'Host is not configured for this app.'});return;}
+      const authorization=Buffer.from(req.headers.authorization??'');
+      if(authorization.length!==lanAuthorization.length||!crypto.timingSafeEqual(authorization,lanAuthorization)){
+        res.writeHead(401,{'WWW-Authenticate':'Basic realm="IC Roster Lab"','Cache-Control':'no-store'});
+        res.end('Sign in to IC Roster Lab.');
+        return;
+      }
+    }
     const forwarded=Boolean(forwardedHost&&(
       host===forwardedHost||req.headers['x-forwarded-host']===forwardedHost||req.headers.origin===forwardedOrigin
     ));
-    if(host!==localHost&&!(inCodespaces&&host===`localhost:${port}`)&&host!==forwardedHost){
+    if(!onLan&&host!==localHost&&!(inCodespaces&&host===`localhost:${port}`)&&host!==forwardedHost){
       send(res,403,{error:'Host is not configured for this app.'});return;
     }
-    const origin=forwarded?forwardedOrigin:localOrigin;
+    const origin=onLan?`http://${lanHost}`:forwarded?forwardedOrigin:localOrigin;
     if(req.method==='POST'&&(req.headers.origin!==origin||!String(req.headers.cookie??'').split(';').some(c=>c.trim()===`ic_local=${token}`))){send(res,403,{error:'Open the app before making changes.'});return;}
     const url=new URL(req.url,origin);
     if(inCodespaces&&(url.pathname==='/settings'||url.pathname==='/api/local/connections')){
@@ -209,13 +237,17 @@ http.createServer(async(req,res)=>{
       return;
     }
     if(url.pathname.startsWith('/api/local/')){send(res,404,{error:'Not found'});return;}
-    const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value&&name!=='oai-authenticated-user-id')headers.set(name,String(value));headers.set('oai-authenticated-user-id','local-player');
+    const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value&&name!=='oai-authenticated-user-id'&&!(onLan&&name==='authorization'))headers.set(name,String(value));headers.set('oai-authenticated-user-id','local-player');
     const response=await worker.fetch(new Request(url,{method:req.method,headers,...(body.length?{body}: {})}),{OPENAI_API_KEY:apiKey(),BUCKET:bucket});
     res.writeHead(response.status,{...Object.fromEntries(response.headers),'Set-Cookie':sessionCookie});res.end(Buffer.from(await response.arrayBuffer()));
   }catch(error){const allowed=['Enter a valid API key.','Unknown account.','Enter the account userId and hash.','Unknown connection type.','Windows credential protection unavailable.','Could not protect local credentials.','Local game credential storage currently requires Windows protection.'];send(res,400,{error:allowed.includes(error.message)?error.message:'Local request failed. Check the entered values.'});}
-}).listen(port,'127.0.0.1',()=>{
+}
+http.createServer(handleRequest).listen(port,'127.0.0.1',()=>{
   console.log(`IC Roster Lab: ${forwardedOrigin??localOrigin}`);
   refreshInBackground();
   if(inCodespaces)console.log('Open port 4176 from the Ports tab and keep its visibility Private.');
   else console.log(`Connections: ${localOrigin}/settings`);
+});
+if(lanAddress)http.createServer(handleRequest).listen(port,lanAddress,()=>{
+  console.log(`LAN: http://${lanHost}/ (username: roster, password file: ${lanPasswordFile})`);
 });

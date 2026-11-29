@@ -1,6 +1,6 @@
 # IC_RosterLab
 
-Version **2026.11.27**
+Version **2026.11.29**
 
 A local Idle Champions dashboard for comparing saved formations, tracking versioned benchmarks, and planning event variants against DPS and zone targets. It keeps account data scoped to each Steam or Epic account.
 
@@ -10,7 +10,7 @@ For direct roster updates, open **Settings**, select Steam or Epic, save that ac
 
 **Champions** mode provides a searchable reference styled like the lab, using [Emmotes’ Idle Champions Wiki](https://emmotes.github.io/ic_wiki/). Search names with accent and punctuation tolerance, use the arrow keys to select results, and browse overview, abilities, specializations, equipment and feats. Ownership and current item levels are shown only for the selected account. Reference text is cached locally for 24 hours with a saved-copy fallback during outages. It remains separate from roster snapshots and tested conclusions and uses no Oracle tokens.
 
-**Eligibility** opens the general champion workspace: a twelve-seat crosswalk with V1/V2/V3 side by side, optional event focus, name/role/alignment search, status filters and saved-squad highlighting. Turning off event focus shows the full roster without variant restrictions. The **Squad comparison** view preserves the Event desk matrix, planning notes and inline details. Owned stat/alignment feats and available slots are checked, with required feat changes flagged. Missing rules and unsupported clauses remain review cases. Position/damage rules and special champion bypasses require manual formation review. See [eligibility coverage](docs/variant-eligibility.md).
+**Eligibility** opens the general champion workspace: a twelve-seat crosswalk with V1/V2/V3 side by side, optional event focus, name/role/alignment search, status filters and saved-squad highlighting. Turning off event focus shows the full roster without variant restrictions. The **Event Picks** view preserves the Event desk matrix, planning notes and inline details. Owned stat/alignment feats and available slots are checked, with required feat changes flagged. Missing rules and unsupported clauses remain review cases. Position/damage rules and special champion bypasses require manual formation review. See [eligibility coverage](docs/variant-eligibility.md).
 
 Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer.
 
@@ -31,7 +31,25 @@ npm --prefix dashboard run build:ui
 npm --prefix dashboard run start:local
 ```
 
-Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. Events automatically check for updates at startup and daily while the local dashboard remains open, including after returning from sleep. Successful sync timestamps persist across reloads and tabs; failed automatic attempts retry after an hour while preserving saved events. **Sync events** forces an immediate refresh. **Show spoilers** is checked by default to fetch tentative upcoming events and their available variant details from Emmotes; published announcements come from Steam. Upcoming previews are labeled and hidden when spoilers are off. Event syncing uses public pages, never Oracle tokens. The DM Oracle and Event Journal are paused.
+Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. The header refresh button updates events, champion reference data, public chest codes and every connected account. The local server also refreshes these together at startup when due and every 24 hours while running; successful timestamps survive restarts and failed sources retry after an hour. **Show spoilers** in Settings applies across pages and is saved in browser local storage, enabled by default. Upcoming previews are labeled and hidden when spoilers are off. Event and reference syncing uses public sources, never Oracle tokens. The DM Oracle and Event Journal are paused. The chest dialog defaults to **All accounts**, with combined redemption counts, separate Steam/Epic email-import panes, and independent histories and progress. Redemption requires an explicit click.
+
+## Open the dashboard on your local network
+
+Stop the current local server, then save the Windows host's private IPv4 address in `private/local-store/lan-address` and restart it. For example, from the repository root:
+
+```powershell
+New-Item -ItemType Directory -Force private/local-store | Out-Null
+Set-Content -Encoding ascii private/local-store/lan-address '<your-private-IPv4>'
+npm --prefix dashboard run start:local
+```
+
+On a device connected to the same network, open the LAN URL printed by the server. Sign in as `roster` with the password in `private/local-store/lan-password` on the host. You can replace the generated password with a long, unique password on one line of printable ASCII. Save the file as UTF-8 and restart the server to apply the change. LAN access uses HTTP, so use it on a trusted private network. The browser tab on the host can still use `http://127.0.0.1:4176/`.
+
+If Windows Firewall blocks the connection, run the following from an administrator PowerShell, substituting the host address as needed:
+
+```powershell
+New-NetFirewallRule -DisplayName 'IC RosterLab LAN' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress '<your-private-IPv4>' -LocalPort 4176 -RemoteAddress LocalSubnet -Profile Private
+```
 
 ## Run in GitHub Codespaces
 
