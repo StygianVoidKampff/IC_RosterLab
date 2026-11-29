@@ -23,3 +23,13 @@ test('Reference is cached independently of accounts and remains readable during 
   const stale=await loadChampionReference(bucket,{now:()=>now,fetchPublic:async()=>{throw Error('offline');}});
   assert.equal(stale.stale,true);assert.deepEqual(stale.champions,first.champions);
 });
+
+test('Reference refresh coalesces concurrent reads and manual refresh bypasses its cache',async()=>{
+  let stored,calls=0;
+  const bucket={get:async()=>stored?{json:async()=>JSON.parse(stored)}:null,put:async(key,text)=>{stored=text;}};
+  const fetchPublic=async()=>{calls++;return new Response(JSON.stringify(raw));};
+  await Promise.all([loadChampionReference(bucket,{fetchPublic}),loadChampionReference(bucket,{fetchPublic})]);
+  assert.equal(calls,1);
+  await loadChampionReference(bucket,{fetchPublic});assert.equal(calls,1);
+  await loadChampionReference(bucket,{fetchPublic,force:true});assert.equal(calls,2);
+});

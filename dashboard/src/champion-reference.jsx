@@ -9,7 +9,7 @@ export function ChampionReference({data,accountId,championRequest}){
   const search=useRef(null),account=data.accounts.find(a=>a.id===accountId);
   const owned=new Map((latestSnapshot(data,accountId)?.champions??[]).filter(c=>c.owned).map(c=>[c.id,c]));
   async function load(){setError('');try{const response=await fetch('/api/local/champion-reference');const result=await response.json();if(!response.ok)throw Error(result.error??'Could not load champion reference.');setLibrary(result);}catch(e){setError(e.message);}}
-  useEffect(()=>{void load();search.current?.focus();},[]);
+  useEffect(()=>{void load();search.current?.focus();const refreshed=()=>void load();document.addEventListener('roster:daily-refreshed',refreshed);return ()=>document.removeEventListener('roster:daily-refreshed',refreshed);},[]);
   useEffect(()=>{
     if(!championRequest||!library)return;
     const champion=library.champions.find(c=>[c.name,c.fullName,c.shortName].some(name=>fold(name)===fold(championRequest.name)));

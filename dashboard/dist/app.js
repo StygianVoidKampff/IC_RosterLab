@@ -1,3 +1,4 @@
+import {getSpoilersPreference} from './feature-state.mjs';
 import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference} from './formation-workspace.mjs';
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
@@ -289,28 +290,29 @@ try{
   if(rosterRefresh.disabled)rosterRefresh.title='Open the local app to sync roster data.';
   rosterRefresh.addEventListener('click',async()=>{
     if(rosterRefresh.disabled)return;
-    const accountId=state.account,label=data.accounts.find(a=>a.id===accountId)?.label??'Account';
     rosterRefresh.disabled=true;rosterRefresh.classList.add('syncing');rosterRefresh.setAttribute('aria-busy','true');$('#account').disabled=true;
-    showSyncNotice(`Syncing ${label}…`);
+    showSyncNotice('Refreshing events, champions, codes and connected accounts...');
     try{
-      const response=await fetch('/api/local/sync-roster',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId})});
-      const result=await response.json();if(!response.ok)throw Error(result.error??'Roster sync failed.');
+      const response=await fetch('/api/local/daily-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({force:true,includeSpoilers:getSpoilersPreference()})});
+      const result=await response.json();if(!response.ok)throw Error(result.error??'Refresh failed.');
       const refreshed=await fetch('./data.json',{cache:'no-store'});
       if(!refreshed.ok)throw Error('Roster saved. Refresh the page to load the updated cards.');
       const next=await refreshed.json();if(next.schema_version!==2)throw Error('Roster saved. Refresh the page to reload the dashboard.');
       Object.assign(data,next);render();
       try{localStorage.setItem('ic-roster-lab.roster-updated',String(Date.now()));}catch{}
-      rosterRefresh.title=`Refresh roster · Last synced ${new Date(result.synced_at).toLocaleString()}`;
-      showSyncNotice(`${label} synced · ${result.owned} champions · ${result.legendary_slots} Legendary slots`);
+      document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result.events}));
+      document.dispatchEvent(new CustomEvent('roster:daily-refreshed',{detail:result}));
+      const failures=Object.entries(result.sources).filter(([,source])=>source.error).map(([id])=>id.startsWith('roster:')?(data.accounts.find(a=>a.id===id.slice(7))?.platform??'Account'):id.startsWith('events:')?'Events':id==='champions'?'Champion reference':'Codes');
+      showSyncNotice(failures.length?'Refresh incomplete: '+failures.join(', ')+'. Saved data retained.':'Events, champion reference, codes and all connected accounts refreshed.',!!failures.length);
     }catch(error){showSyncNotice(error.message,true);}
     finally{rosterRefresh.disabled=false;rosterRefresh.classList.remove('syncing');rosterRefresh.removeAttribute('aria-busy');$('#account').disabled=false;}
   });
 
   mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId()})});
   let lastRosterNotice=null;
-  async function refreshSyncedRoster(){
+  async function refreshSyncedRoster(force=false){
     if(location.protocol==='file:')return;
-    const notice=localStorage.getItem('ic-roster-lab.roster-updated');
+    const notice=force?String(Date.now()):localStorage.getItem('ic-roster-lab.roster-updated');
     if(!notice||notice===lastRosterNotice)return;
     try{
       const response=await fetch('./data.json',{cache:'no-store'});if(!response.ok)return;
@@ -318,6 +320,7 @@ try{
       Object.assign(data,next);lastRosterNotice=notice;render();
     }catch{/* Keep the visible account if the local server is restarting. */}
   }
+  document.addEventListener('roster:daily-refreshed',()=>void refreshSyncedRoster(true));
   window.addEventListener('storage',event=>{if(event.key==='ic-roster-lab.roster-updated')void refreshSyncedRoster();});
   window.addEventListener('focus',()=>void refreshSyncedRoster());
 

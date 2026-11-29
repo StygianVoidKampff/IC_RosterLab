@@ -31,7 +31,9 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
       const failed=[events,champions].find(result=>result.status==='rejected');if(failed)setError(failed.reason.message);
     });
     const updated=e=>setLibrary(e.detail);document.addEventListener('roster:events-updated',updated);
-    return ()=>{active=false;document.removeEventListener('roster:events-updated',updated);};
+    const refreshed=()=>jsonRequest('/api/local/champion-reference').then(value=>{if(active)setReference(value);}).catch(()=>{});
+    document.addEventListener('roster:daily-refreshed',refreshed);
+    return ()=>{active=false;document.removeEventListener('roster:events-updated',updated);document.removeEventListener('roster:daily-refreshed',refreshed);};
   },[]);
   useEffect(()=>{
     const inspect=e=>{

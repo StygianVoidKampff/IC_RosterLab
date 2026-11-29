@@ -35,7 +35,7 @@ export function mountEventPlanner(clearTarget){
   }));
   const snapshot=document.querySelector('#event-library-data');
   let library={events:[],currentId:null},selectionExplicit=false,externalSelection=null;
-  let targetZone=null,tierCells=[];
+  let targetZone=null,tierCells=[],dailyStamp=null;
   const clearButton=panel.querySelector('#planner-clear-target');
   panel.querySelector('#planner-clear-target').addEventListener('click',clearTarget);
   const activeEvent=()=>library.events.find(event=>event.id===eventSelect.value);
@@ -241,17 +241,22 @@ export function mountEventPlanner(clearTarget){
       const options=method==='POST'?{
         method,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({includeSpoilers:spoilers.checked,onlyIfStale:automatic})
+        body:JSON.stringify(automatic?{includeSpoilers:spoilers.checked}:{includeSpoilers:spoilers.checked,onlyIfStale:false})
       }:{method};
-      const response=await fetch('/api/local/event-library',options);
+      const response=await fetch(automatic?'/api/local/daily-refresh':'/api/local/event-library',options);
       if(!response.ok){
         const error=await response.json().catch(()=>null);
         throw Error(error?.error??'Open the local lab to sync events.');
       }
-      fillEvents(await response.json(),method==='POST'&&!automatic);
+      const result=await response.json();
+      fillEvents(automatic?result.events:result,method==='POST'&&!automatic);
+      if(automatic){
+        const stamp=JSON.stringify(result.sources);
+        if(stamp!==dailyStamp){dailyStamp=stamp;document.dispatchEvent(new CustomEvent('roster:daily-refreshed',{detail:result}));}
+      }
       document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:library}));
       const checked=spoilers.checked?library.spoilersSyncedAt:library.syncedAt;
-      sync.title=checked?`Sync events · Last checked ${new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(checked))} · Automatic daily sync`:'Sync public event data';
+      sync.title=checked?`Sync events · Last checked ${new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(checked))} · Daily refresh of all sources`:'Sync public event data';
       status.textContent=library.events.length?'':'No saved events yet. Sync to load events.';
     }catch(error){status.textContent=error.message+' Saved events remain available.';}
     finally{sync.disabled=false;spoilers.disabled=false;}
@@ -290,7 +295,8 @@ export function mountEventPlanner(clearTarget){
   fillEvents(library);
   // Runs even with the panel collapsed. Server timestamps throttle checks across tabs/reloads.
   void loadLibrary('GET').then(()=>loadLibrary('POST',true));
-  setInterval(()=>{if(!document.hidden)void loadLibrary('POST',true);},60*60*1000);
+  // Frequent local checks update open views; persisted server timestamps limit external pulls to daily.
+  setInterval(()=>{if(!document.hidden)void loadLibrary('POST',true);},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadLibrary('POST',true);});
   sync.addEventListener('click',()=>{
     setExpanded(true);

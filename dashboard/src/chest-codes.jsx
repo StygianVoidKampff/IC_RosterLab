@@ -22,8 +22,9 @@ export function ChestCodes({account,data}){
   }
   useEffect(()=>{
     alive.current=true;void load();
+    const refreshed=()=>void load();document.addEventListener('roster:daily-refreshed',refreshed);
     const refresh=setInterval(()=>void load(),open?(view?.job?1600:15000):60000);
-    return ()=>{alive.current=false;clearInterval(refresh);};
+    return ()=>{alive.current=false;clearInterval(refresh);document.removeEventListener('roster:daily-refreshed',refreshed);};
   },[account.id,open,!!view?.job]);
   useEffect(()=>{if(open&&!dialog.current.open)dialog.current.showModal();},[open]);
   function close(){dialog.current?.close();setOpen(false);setText('');setCandidates([]);setIncluded(new Set());}

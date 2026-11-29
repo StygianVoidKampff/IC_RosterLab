@@ -22,3 +22,29 @@ unreleased champion reference/eligibility entries across the app. It defaults to
 on and persists under `ic-roster-lab.preferences.spoilers` in local storage for
 all accounts in that browser origin. Changes propagate to open tabs through the
 storage event; no account sync or server credential storage is involved.
+
+
+### Combined daily refresh
+
+The local server starts a due refresh at startup and checks again every 15 minutes
+while running. All due sources start together: published events (and previews
+when enabled), Emmotes champion reference data, public chest codes, and roster,
+gear, legendary and feat snapshots for every connected local Windows account.
+Steam and Epic retain independent credentials and snapshot histories. Code
+redemption remains manual.
+
+`private/local-store/daily-refresh.json` retains per-source attempts and successes
+across restarts. Automatic pulls happen once every 24 hours per successful source.
+Failed or busy sources retry after one hour without repeating successful sources.
+Failures retain saved data. An account redeeming codes defers its roster refresh.
+Concurrent refresh requests share the running operation.
+
+The header refresh button forces all sources and connected accounts using
+`POST /api/local/daily-refresh` with `{force:true,includeSpoilers:boolean}`.
+Automatic browser checks omit `force`; `GET /api/local/daily-refresh` returns
+schedule status. Both POST options are optional booleans. Existing Origin and
+local-session checks apply. The last requested spoiler preference is remembered
+for background event pulls. Open tabs check locally every minute and on becoming
+visible, then update their roster, event, reference and code views from cached
+data. Per-account sync in Connections and explicit source buttons remain available.
+Public discovery preserves private imports, redemption results and running batches.

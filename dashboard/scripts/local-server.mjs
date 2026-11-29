@@ -12,6 +12,7 @@ import {archiveGameSync} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 import {createChestCodeService} from '../local/chest-code-service.mjs';
+import {createDailyRefresh} from '../local/daily-refresh.mjs';
 import {createRedemptionSession} from '../local/code-redemption.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
@@ -76,6 +77,26 @@ function updateSavedData(project){
   const publicFields=['schema_version','accounts','data_sources','champions','snapshots','formation_templates','formation_instances','test_runs','conclusions','recommendations','plans','workflows'];
   try{fs.writeFileSync(path.join(dist,'data.json'),JSON.stringify(Object.fromEntries(publicFields.map(k=>[k,data[k]]))));}catch{ /* Canonical save succeeded; exports can be regenerated. */ }
 }
+function syncAccountRoster(accountId){
+  if(chestCodes.active(accountId))return Promise.reject(Object.assign(Error('Wait for code redemption to finish.'),{status:409}));
+  if(rosterSyncs.has(accountId))return rosterSyncs.get(accountId);
+  const pending=(async()=>{
+    const result=await readGameAccount(await gameCredentials(accountId));
+    const archive=await archiveGameSync(path.join(root,'private/sync-archive'),accountId,result);
+    const saved=saveGameAccount(path.join(root,'private/project.json'),accountId,{...result,archive_id:archive.sync_id});
+    updateSavedData(saved.project);
+    return {account_id:accountId,synced_at:saved.snapshot.provenance.gear_synced_at,owned:saved.snapshot.champions.filter(c=>c.owned).length,legendary_slots:saved.snapshot.champions.flatMap(c=>c.gear).filter(g=>g.legendary).length};
+  })().finally(()=>{if(rosterSyncs.get(accountId)===pending)rosterSyncs.delete(accountId);});
+  rosterSyncs.set(accountId,pending);return pending;
+}
+const dailyRefresh=createDailyRefresh(path.join(privateDir,'daily-refresh.json'),{tasks:({force,includeSpoilers})=>({
+  [includeSpoilers?'events:previews':'events:published']:()=>syncEvents({includeSpoilers}),
+  champions:async()=>{const result=await loadChampionReference(bucket,{force});if(result.stale)throw Error('Champion reference unavailable.');},
+  codes:()=>chestCodes.discover(),
+  ...Object.fromEntries((!inCodespaces&&process.platform==='win32'?gameStatus().filter(a=>a.connected):[]).map(account=>['roster:'+account.id,()=>syncAccountRoster(account.id)]))
+})});
+function refreshInBackground(){void dailyRefresh.run().catch(()=>console.error('Daily refresh could not complete. Saved data retained.'));}
+const dailyTimer=setInterval(refreshInBackground,15*60*1000);dailyTimer.unref();
 http.createServer(async(req,res)=>{
   try{
     const host=req.headers.host;
@@ -97,6 +118,15 @@ http.createServer(async(req,res)=>{
       try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/daily-refresh'&&req.method==='GET'){
+      send(res,200,dailyRefresh.status());return;
+    }
+    if(url.pathname==='/api/local/daily-refresh'&&req.method==='POST'){
+      const input=body.length?JSON.parse(body.toString()):{};
+      if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!['force','includeSpoilers'].includes(key))||Object.values(input).some(value=>typeof value!=='boolean')){send(res,400,{error:'Invalid refresh options.'});return;}
+      const result=await dailyRefresh.run(input);
+      send(res,200,{...result,events:await savedEvents(bucket)});return;
+    }
     if(url.pathname==='/api/local/chest-codes'&&req.method==='GET'){
       try{const accountId=url.searchParams.get('account_id');send(res,200,{...await chestCodes.view(accountId),connected:!!gameStatus().find(a=>a.id===accountId)?.connected,local_redemption:!inCodespaces&&process.platform==='win32'});}
       catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not read the protected code history.'});}return;
@@ -129,19 +159,7 @@ http.createServer(async(req,res)=>{
       const accountId=input.account_id;
       if(chestCodes.active(accountId)){send(res,409,{error:'Wait for this account’s code redemption to finish before syncing its roster.'});return;}
       try{
-        if(!rosterSyncs.has(accountId)){
-          const pending=(async()=>{
-            const credentials=await gameCredentials(accountId);
-            const result=await readGameAccount(credentials);
-            const archive=await archiveGameSync(path.join(root,'private/sync-archive'),accountId,result);
-            const saved=saveGameAccount(path.join(root,'private/project.json'),accountId,{...result,archive_id:archive.sync_id});
-            updateSavedData(saved.project);
-            return {account_id:accountId,synced_at:saved.snapshot.provenance.gear_synced_at,owned:saved.snapshot.champions.filter(c=>c.owned).length,legendary_slots:saved.snapshot.champions.flatMap(c=>c.gear).filter(g=>g.legendary).length};
-          })();
-          rosterSyncs.set(accountId,pending);
-        }
-        const pending=rosterSyncs.get(accountId);
-        try{send(res,200,await pending);}finally{if(rosterSyncs.get(accountId)===pending)rosterSyncs.delete(accountId);}
+        send(res,200,await syncAccountRoster(accountId));
       }catch(error){send(res,400,{error:error.status?error.message:['Saved game connections require Windows.','Save credentials for the selected account first.','Could not unlock this account’s saved connection.'].includes(error.message)?error.message:'Roster sync failed. Your saved roster is unchanged.'});}
       return;
     }
@@ -197,6 +215,7 @@ http.createServer(async(req,res)=>{
   }catch(error){const allowed=['Enter a valid API key.','Unknown account.','Enter the account userId and hash.','Unknown connection type.','Windows credential protection unavailable.','Could not protect local credentials.','Local game credential storage currently requires Windows protection.'];send(res,400,{error:allowed.includes(error.message)?error.message:'Local request failed. Check the entered values.'});}
 }).listen(port,'127.0.0.1',()=>{
   console.log(`IC Roster Lab: ${forwardedOrigin??localOrigin}`);
+  refreshInBackground();
   if(inCodespaces)console.log('Open port 4176 from the Ports tab and keep its visibility Private.');
   else console.log(`Connections: ${localOrigin}/settings`);
 });
