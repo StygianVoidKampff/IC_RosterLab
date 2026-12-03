@@ -471,6 +471,14 @@
             "$ref": "#/$defs/gear"
           }
         },
+        "empty_slots": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          }
+        },
         "feats": {
           "type": "object",
           "properties": {

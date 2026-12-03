@@ -1,0 +1,181 @@
+import {SUPPORTER_FLEX_TOOLTIP} from '../dist/event-mechanics.mjs';
+import {useSpoilers} from './use-spoilers.jsx';
+import React,{useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {VariantRequirements} from './variant-requirements.jsx';
+import {VariantCandidates} from './variant-eligibility.jsx';
+import {EligibilityCrosswalk} from './eligibility-crosswalk.jsx';
+import {defaultEventId} from '../dist/event-planner.mjs';
+import {EVENT_MARKINGS,eventChampionKey,eventEdition,compareEventSquads,sortEventPicks,markEventChampion,eventPlanSlots,isEventPick,eventMarkingLabel} from '../dist/event-plan.mjs';
+
+async function jsonRequest(url,options){
+  const response=await fetch(url,options),body=await response.json();
+  if(!response.ok)throw Object.assign(Error(body.error??'Could not load the event plan.'),{status:response.status});
+  return body;
+}
+export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents,onInspectChampion,generalRequest}){
+  const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[error,setError]=useState(''),[syncing,setSyncing]=useState(false);
+  const spoilers=useSpoilers();
+  const visibleReference=(reference?.champions??[]).filter(c=>spoilers||!c.spoiler);
+  const [championsByEdition,setChampionsByEdition]=useState({});
+  const [workspaceView,setWorkspaceView]=useState('eligibility');
+  useEffect(()=>setWorkspaceView('eligibility'),[generalRequest]);
+  const [expanded,setExpanded]=useState(()=>{try{return localStorage.getItem('ic-roster-lab.event-plan.expanded')==='true';}catch{return false;}});
+  function togglePanel(){setExpanded(value=>{try{localStorage.setItem('ic-roster-lab.event-plan.expanded',String(!value));}catch{}return !value;});}
+  function expandPanel(){setExpanded(true);try{localStorage.setItem('ic-roster-lab.event-plan.expanded','true');}catch{}}
+  useEffect(()=>{
+    let active=true;
+    Promise.allSettled([jsonRequest('/api/local/event-library'),jsonRequest('/api/local/champion-reference')]).then(([events,champions])=>{
+      if(!active)return;
+      setLibrary(events.status==='fulfilled'?events.value:{events:[]});
+      if(champions.status==='fulfilled')setReference(champions.value);
+      const failed=[events,champions].find(result=>result.status==='rejected');if(failed)setError(failed.reason.message);
+    });
+    const updated=e=>setLibrary(e.detail);document.addEventListener('roster:events-updated',updated);
+    const refreshed=()=>jsonRequest('/api/local/champion-reference').then(value=>{if(active)setReference(value);}).catch(()=>{});
+    document.addEventListener('roster:daily-refreshed',refreshed);
+    return ()=>{active=false;document.removeEventListener('roster:events-updated',updated);document.removeEventListener('roster:daily-refreshed',refreshed);};
+  },[]);
+  useEffect(()=>{
+    const inspect=e=>{
+      const event=library?.events.find(event=>event.id===e.detail.eventId);
+      const champion=event?.champions.find(champion=>champion.name===e.detail.championName);
+      if(!champion)return;
+      setEdition(eventEdition(event));
+      setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:eventChampionKey(champion)}));
+    };
+    document.addEventListener('roster:event-champion-request',inspect);
+    return ()=>document.removeEventListener('roster:event-champion-request',inspect);
+  },[library]);
+  const events=(library?.events??[]).filter(e=>spoilers||!e.isSpoiler);
+  const event=events.find(e=>eventEdition(e)===edition)??events.find(e=>e.id===defaultEventId(events))??events[0];
+  const selectedEventChampion=event?.champions.find(c=>eventChampionKey(c)===championsByEdition[eventEdition(event)])??event?.champions[0];
+  useEffect(()=>{if(event&&selectedEventChampion)document.dispatchEvent(new CustomEvent('roster:event-selected',{detail:{eventId:event.id,championName:selectedEventChampion.name,spoilers}}));},[event?.id,selectedEventChampion?.name,spoilers]);
+  useEffect(()=>{
+    if(!active||workspaceView!=='eligibility'||!event?.champions.length)return;
+    const cycle=keyboard=>{
+      if(keyboard.defaultPrevented||keyboard.altKey||keyboard.ctrlKey||keyboard.metaKey||keyboard.shiftKey)return;
+      if(keyboard.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+      if(keyboard.key!=='ArrowUp'&&keyboard.key!=='ArrowDown')return;
+      keyboard.preventDefault();
+      const index=event.champions.indexOf(selectedEventChampion),step=keyboard.key==='ArrowDown'?1:-1;
+      const champion=event.champions[(index+step+event.champions.length)%event.champions.length];
+      setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:eventChampionKey(champion)}));
+    };
+    document.addEventListener('keydown',cycle);
+    return ()=>document.removeEventListener('keydown',cycle);
+  },[active,event,selectedEventChampion,workspaceView]);
+  function openSquads(){setWorkspaceView('squads');onOpenEvents();}
+  async function sync(){setSyncing(true);setError('');try{
+    const result=await jsonRequest('/api/local/event-library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includeSpoilers:spoilers})});
+    document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result}));
+  }catch(e){setError(e.message);}finally{setSyncing(false);}}
+  return <section className="shared-event-context event-plan-accordion" data-expanded={expanded} aria-label="Shared event planning">
+    <button type="button" className="event-plan-collapse" aria-label={expanded?'Collapse event plan':'Expand event plan'} aria-expanded={expanded} onClick={togglePanel} aria-controls="event-plan-accordion-fields event-plan-accordion-picks" title={expanded?'Collapse event plan':'Expand event plan'}><span className="brand-icon brand-icon-event-selection" aria-hidden="true"/></button>
+    <header className="event-plan-header" id="event-plan-accordion-fields"><span className="event-plan-frame-heading">{event?.name??'Event plan'}</span><select aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>setEdition(e.target.value)}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select><button type="button" className="shared-event-sync" disabled={syncing} onClick={sync}>{syncing?'Syncing…':'Sync events'}</button></header>
+    {error&&<p className="event-plan-error" role="alert">{error}</p>}
+    {active&&workspaceContainer&&reference&&workspaceView==='eligibility'&&createPortal(<section className="general-eligibility-workspace"><EligibilityViews value={workspaceView} onChange={setWorkspaceView}/><EligibilityCrosswalk key={accountId} data={data} accountId={accountId} champions={visibleReference} event={event} eventChampion={selectedEventChampion} onChooseContext={expandPanel} onChooseChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/></section>,workspaceContainer)}
+    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Sync events to begin.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
+  </section>;
+}
+function PlanLoader(props){
+  const [plan,setPlan]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
+  useEffect(()=>{let active=true;setError('');jsonRequest('/api/local/event-plans?'+new URLSearchParams({account_id:props.accountId,event_id:props.event.id})).then(value=>{if(active)setPlan(value);}).catch(e=>{if(active)setError(e.message);});return ()=>{active=false;};},[attempt]);
+  if(error)return <div role="alert">{error} <button onClick={()=>setAttempt(attempt+1)}>Retry</button></div>;
+  return plan?<PlanEditor key={`${props.accountId}/${plan.edition}/${attempt}`} {...props} initialPlan={plan} onReload={()=>{setPlan(null);setAttempt(attempt+1);}}/>:<p>Loading saved decisions…</p>;
+}
+function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspaceContainer,active,onOpenEvents,onInspectChampion,includeSpoilers,selectedKey,onSelectChampion,expanded,onExpand,workspaceView,onWorkspaceView}){
+  const draftKey=`ic-roster-lab.event-plan/${accountId}/${initialPlan.edition}`;
+  const selected=selectedKey,setSelected=onSelectChampion;
+  const platinumKey=`ic-roster-lab.event-plan.platinum/${accountId}/${initialPlan.edition}`;
+  const [includePlatinum,setIncludePlatinum]=useState(()=>{try{return localStorage.getItem(platinumKey)==='true';}catch{return false;}});
+  const [inspection,setInspection]=useState(null);
+  const [decisions,setDecisions]=useState(initialPlan.decisions),[saveState,setSaveState]=useState('Saved'),[saveError,setSaveError]=useState(''),[conflict,setConflict]=useState(false);
+  const pending=useRef(null),revision=useRef(initialPlan.revision),saving=useRef(false),timer=useRef(null),halt=useRef(false),alive=useRef(true);
+  function backup(value){try{localStorage.setItem(draftKey,JSON.stringify({revision:revision.current,decisions:value}));}catch{/* Server save remains available. */}}
+  function edit(value){pending.current=value;setDecisions(value);backup(value);setSaveState('Unsaved');clearTimeout(timer.current);timer.current=setTimeout(()=>void flush(),400);}
+  async function flush(){
+    if(saving.current||halt.current||!pending.current)return;
+    const sent=pending.current;saving.current=true;if(alive.current){setSaveState('Saving…');setSaveError('');}
+    let success=false;
+    try{
+      const saved=await jsonRequest('/api/local/event-plans',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,event_id:event.id,expected_revision:revision.current,decisions:sent})});
+      revision.current=saved.revision;success=true;
+      if(pending.current===sent){pending.current=null;try{localStorage.removeItem(draftKey);}catch{}if(alive.current)setSaveState('Saved');}
+      else backup(pending.current);
+    }catch(e){halt.current=true;if(alive.current){setSaveError(e.message);setSaveState('Not saved');setConflict(e.status===409);}}
+    finally{saving.current=false;if(success&&pending.current)void flush();}
+  }
+  useEffect(()=>{
+    alive.current=true;
+    try{
+      const draft=JSON.parse(localStorage.getItem(draftKey));
+      if(draft?.decisions&&typeof draft.decisions==='object'){
+        pending.current=draft.decisions;setDecisions(draft.decisions);
+        if(draft.revision===initialPlan.revision){setSaveState('Restoring draft…');void flush();}
+        else{halt.current=true;setConflict(true);setSaveState('Not saved');setSaveError('A local draft differs from the saved plan. Your draft is retained; reload the saved plan to discard it.');}
+      }
+    }catch{}
+    const leaving=e=>{if(pending.current){e.preventDefault();e.returnValue='';}};
+    window.addEventListener('beforeunload',leaving);
+    return ()=>{alive.current=false;clearTimeout(timer.current);window.removeEventListener('beforeunload',leaving);void flush();};
+  },[]);
+  const champion=event.champions.find(c=>eventChampionKey(c)===selected)??event.champions[0],key=eventChampionKey(champion);
+  const orderedChampions=sortEventPicks(event.champions,decisions);
+  useEffect(()=>{
+    if(!active||workspaceView!=='squads'||!orderedChampions.length)return;
+    const cycle=keyboard=>{
+      if(keyboard.defaultPrevented||keyboard.altKey||keyboard.ctrlKey||keyboard.metaKey||keyboard.shiftKey)return;
+      if(keyboard.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+      if(keyboard.key!=='ArrowUp'&&keyboard.key!=='ArrowDown')return;
+      keyboard.preventDefault();
+      const index=orderedChampions.findIndex(c=>eventChampionKey(c)===selected),step=keyboard.key==='ArrowDown'?1:-1;
+      setSelected(eventChampionKey(orderedChampions[(index+step+orderedChampions.length)%orderedChampions.length]));
+    };
+    document.addEventListener('keydown',cycle);
+    return ()=>document.removeEventListener('keydown',cycle);
+  },[active,workspaceView,orderedChampions,selected]);
+  const decision=decisions[key]??{marking:'Unplanned',note:'',variants:{}};
+  const inspect=number=>setInspection(previous=>previous?.number===number?null:{number});
+  const comparison=compareEventSquads(data,accountId,champion,reference,decision);
+  const account=data.accounts.find(a=>a.id===accountId);
+  function mark(championKey,marking){
+    edit(markEventChampion(decisions,championKey,marking));
+  }
+  function chooseSquad(number,id){const next={...decision,variants:{...decision.variants}};if(next.variants[number]?.formation_instance_id===id)delete next.variants[number];else next.variants[number]={formation_instance_id:id,snapshot_id:comparison.snapshot?.id??null};edit({...decisions,[key]:next});}
+  const markingSelect=(c,large=false)=><select className={large?'event-plan-detail-mark':undefined} aria-label={`Event pick for ${c.name}`} title={`Plan ${event.name} picks for ${account?.label}`} value={decisions[eventChampionKey(c)]?.marking??'Unplanned'} onChange={e=>mark(eventChampionKey(c),e.target.value)}>{EVENT_MARKINGS.map(status=><option key={status} value={status}>{eventMarkingLabel(status)}</option>)}</select>;
+  const slots=eventPlanSlots(event,decisions,includePlatinum);
+  function togglePlatinum(checked){setIncludePlatinum(checked);try{localStorage.setItem(platinumKey,String(checked));}catch{}}
+  return <>
+    {saveError&&<div className="event-plan-error" role="alert">{saveError}{!conflict&&<button onClick={()=>{halt.current=false;void flush();}}>Retry save</button>}<button onClick={()=>{if(window.confirm('Discard the unsaved local draft and load the saved plan?')){pending.current=null;try{localStorage.removeItem(draftKey);}catch{}onReload();}}}>Reload saved plan</button></div>}
+    {expanded?<div id="event-plan-accordion-picks" className="event-plan-picks shared-event-picks event-plan-expanded-picks" style={{'--event-pick-columns':Math.min(slots.length,6)}}>{slots.map(slot=><label key={slot.key??slot.number} data-pick-kind={slot.champion?slot.kind:undefined} title={slot.kind==='flex'?SUPPORTER_FLEX_TOOLTIP:slot.kind==='platinum'?'Optional Platinum purchase':'Free event pick'}><span>Pick {slot.number}<small className={'event-pick-flag '+slot.kind}>{slot.kind==='platinum'&&<PlatinumIcon/>}{slot.flag}</small></span><select aria-label={slot.kind==='platinum'?`Plan Platinum Buy ${slot.champion?.name??'additional champion'}`:`Plan ${eventMarkingLabel(slot.marking)}`} value={slot.key??''} onChange={e=>{if(e.target.value){mark(e.target.value,slot.marking);setSelected(e.target.value);setInspection(null);}else if(slot.key)mark(slot.key,'Unplanned');}}><option value="">Unassigned</option>{event.champions.map(c=><option key={eventChampionKey(c)} value={eventChampionKey(c)}>{findIdentity(reference,c)?.name??c.name}</option>)}</select>{slot.assignment_count>1&&<small>{slot.assignment_count} marked</small>}</label>)}<label className="event-platinum-toggle"><input type="checkbox" aria-label="Show Platinum Buy picker" checked={includePlatinum} onChange={e=>togglePlatinum(e.target.checked)}/>Add Platinum Buy picks</label></div>:<div id="event-plan-accordion-picks" className="event-plan-collapsed-picks" aria-label="Planned event picks">{slots.map(slot=>{const identity=slot.champion?findIdentity(reference,slot.champion):null,name=identity?.name??slot.champion?.name;return <button key={slot.key??slot.number} type="button" className="event-pick-chip" data-pick-kind={slot.champion?slot.kind:undefined} aria-pressed={Boolean(slot.key&&slot.key===selected)} aria-label={`Slot ${slot.number}, ${slot.flag}, ${name??'unassigned'}`} title={slot.kind==='flex'?SUPPORTER_FLEX_TOOLTIP:slot.kind==='platinum'?'Optional Platinum Buy pick':'Free event pick'} onClick={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onInspectChampion?.(slot.champion);}else onExpand();}} onDoubleClick={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onOpenEvents();}}}><span className="event-pick-number">{slot.number}</span><EventPickPortrait key={identity?.id??slot.number} identity={identity} name={name}/><span className="event-pick-chip-label"><span>{name??'Unassigned'}</span><small className={'event-pick-flag '+slot.kind}>{slot.kind==='platinum'&&<PlatinumIcon/>}{slot.flag}{slot.assignment_count>1?` / ${slot.assignment_count} marked`:''}</small></span></button>;})}</div>}
+
+    {active&&workspaceContainer&&workspaceView==='squads'&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><EligibilityViews value={workspaceView} onChange={onWorkspaceView}/><div className="event-plan-desk"><div className="event-plan-roster">{orderedChampions.map(c=>{
+      const identity=findIdentity(reference,c),state=comparison.snapshot?.champions.find(s=>s.id===identity?.id),gear=state?.owned?state.gear:[];
+      return <div key={eventChampionKey(c)} className="event-plan-row"><button type="button" aria-pressed={key===eventChampionKey(c)} onClick={()=>setSelected(eventChampionKey(c))}>{identity&&<img src={identity.portrait} alt="" referrerPolicy="no-referrer" onError={e=>{e.currentTarget.style.visibility='hidden';}}/>}<span>{identity?.name??c.name}<small>Seat {c.seat??identity?.seat??'?'} · {state?.owned?`iLvl ${gear.length?Math.ceil(gear.reduce((n,g)=>n+g.item_level,0)/gear.length):'?'}`:'Not owned'}</small></span></button>{markingSelect(c)}</div>;
+    })}</div>
+    <div className="event-plan-detail"><header><div><h2>{comparison.main?.name??champion.name}</h2><span>Seat {comparison.main?.seat??champion.seat??'?'} · {comparison.state?.owned?'Owned':'Not owned'}{event.isSpoiler?' · Preview':''}</span></div></header>
+      <VariantRequirements champion={champion}/>
+      <div className="event-plan-legend"><span><i className="pass"/>Eligible</span><span><i className="review"/>Unsure</span><span><i className="blocked"/>Blocked</span><span>Choose a squad for each variant</span></div>
+      {comparison.formations.length?<table className="event-plan-matrix"><thead><tr><th>Saved squad</th>{comparison.variants.map(v=><th key={v.number}><button aria-expanded={inspection?.number===v.number} onClick={()=>inspect(v.number)} title={v.name}>V{v.number} details</button></th>)}</tr></thead><tbody>{comparison.formations.map(f=><tr key={f.id}><td>{f.name}<small>v{f.version??1}{comparison.formations.some(other=>other.name===f.name&&(other.version??1)>(f.version??1))?' · Pinned older version':''}</small></td>{comparison.variants.map(v=>{
+        const s=v.squads.find(s=>s.id===f.id),pin=decision.variants[v.number],chosen=pin?.formation_instance_id===f.id;
+        return <td key={v.number}><button type="button" className="event-plan-score" aria-label={`V${v.number}: ${f.name} v${f.version??1}, ${s.percent??0}% eligible${s.needsMain?', event champion must be added':''}`} aria-pressed={chosen} onClick={()=>chooseSquad(v.number,f.id)} title={`${s.pass} eligible · ${s.review} unsure · ${s.blocked} blocked${s.needsMain?`\n${s.mainOwned?'Add':'Unlock and add'} ${champion.name}; adjust seat ${comparison.main?.seat??champion.seat??'?'}.`:''}${s.notes.length?'\n'+s.notes.join('\n'):''}`}><strong>{chosen?'✓ ':''}{s.percent===null?'—':`${s.percent}%`}</strong><span className="event-plan-meter" aria-hidden="true">{['pass','review','blocked'].map(status=><i key={status} className={status} style={{width:`${s.total?100*s[status]/s.total:0}%`}}/>)}</span>{s.needsMain&&<small>+ event champ</small>}{chosen&&pin.snapshot_id!==comparison.snapshot?.id&&<small>Roster rechecked</small>}</button></td>;
+      })}</tr>)}</tbody></table>:<p className="event-plan-empty">No saved squads on {account?.label} yet. You can still mark all your event picks here.</p>}
+      {!comparison.formations.length&&<div className="event-candidate-counts">{comparison.variants.map(v=><button key={v.number} type="button" aria-expanded={inspection?.number===v.number} onClick={()=>inspect(v.number)}>V{v.number} details</button>)}</div>}
+      {inspection&&<section className="event-candidate-inspector" aria-label="Variant champion details"><header><h3>V{inspection.number} ? {comparison.variants.find(v=>v.number===inspection.number)?.name}</h3><button type="button" onClick={()=>setInspection(null)}>Close details</button></header><VariantCandidates key={`${key}/${inspection.number}`} data={data} accountId={accountId} champions={reference} eventChampion={champion.name} variant={champion.variants?.find(v=>v.number===inspection.number)} formationId={decision.variants[inspection.number]?.formation_instance_id}/></section>}
+      <label className="event-plan-note">Planning note<textarea rows={2} maxLength={1000} placeholder="Why this pick? What do you want to develop?" value={decision.note} onChange={e=>edit({...decisions,[key]:{...decision,note:e.target.value}})}/></label>
+
+    </div></div></section>,workspaceContainer)}
+  </>;
+}
+
+function findIdentity(champions,eventChampion){
+  const key=eventChampionKey(eventChampion);
+  return champions.find(c=>eventChampionKey(c)===key||eventChampionKey({name:c.fullName})===key||eventChampionKey({name:c.shortName})===key);
+}
+
+function EventPickPortrait({identity,name}){const [failed,setFailed]=useState(false);return <span className="event-pick-portrait">{identity?.portrait&&!failed?<img src={identity.portrait} alt="" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>:<span>{name?name.slice(0,2):'\u2014'}</span>}</span>;}
+
+function EligibilityViews({value,onChange}){return <nav className="eligibility-view-switch" aria-label="Eligibility views"><button type="button" aria-pressed={value==='eligibility'} onClick={()=>onChange('eligibility')}>General eligibility</button><button type="button" aria-pressed={value==='squads'} onClick={()=>onChange('squads')}>Event Picks</button></nav>;}
+
+function PlatinumIcon(){return <svg className="event-platinum-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 21 6.5v11L12 22.5 3 17.5v-11Z" fill="#b4e8f2" stroke="#5388b5" strokeWidth="1.5"/><path d="m12 5 6 3.5v7L12 19l-6-3.5v-7Z" fill="#7cc8e2" stroke="#e0f9fc"/><circle cx="12" cy="12" r="3" fill="#e0f9fc" stroke="#5388b5"/></svg>;}

@@ -1,0 +1,40 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <path id="rim-segment" d="M547 65a449 449 0 0 1 255 108"/>
+    <circle id="rim-stud" cx="512" cy="65" r="13.5"/>
+  </defs>
+  <circle cx="512" cy="512" r="492" fill="none" stroke="#d4aa38" stroke-width="25"/>
+  <circle cx="512" cy="512" r="447.5" fill="none" stroke="#391e50" stroke-width="64"/>
+  <g fill="none" stroke="#8053a2" stroke-width="11">
+    <use href="#rim-segment"/>
+    <use href="#rim-segment" transform="rotate(45 512 512)"/>
+    <use href="#rim-segment" transform="rotate(90 512 512)"/>
+    <use href="#rim-segment" transform="rotate(135 512 512)"/>
+    <use href="#rim-segment" transform="rotate(180 512 512)"/>
+    <use href="#rim-segment" transform="rotate(225 512 512)"/>
+    <use href="#rim-segment" transform="rotate(270 512 512)"/>
+    <use href="#rim-segment" transform="rotate(315 512 512)"/>
+  </g>
+  <g fill="#d4aa38">
+    <use href="#rim-stud"/>
+    <use href="#rim-stud" transform="rotate(45 512 512)"/>
+    <use href="#rim-stud" transform="rotate(90 512 512)"/>
+    <use href="#rim-stud" transform="rotate(135 512 512)"/>
+    <use href="#rim-stud" transform="rotate(180 512 512)"/>
+    <use href="#rim-stud" transform="rotate(225 512 512)"/>
+    <use href="#rim-stud" transform="rotate(270 512 512)"/>
+    <use href="#rim-stud" transform="rotate(315 512 512)"/>
+    <path d="M512 144c22 78 12 68 88 90-76 22-66 12-88 91-22-79-12-69-89-91 77-22 67-12 89-90Z"/>
+    <path d="m313 321 67 55-16 10Zm398 0-51 64-16-9ZM313 704l51-65 16 11Zm398 0-67-54 16-11ZM501 682h22l-11 90Z"/>
+  </g>
+  <path d="M245 512Q512 206 779 512 512 818 245 512Z" fill="#391e50"/>
+  <path d="M268 512Q512 246 756 512 512 778 268 512Z" fill="#d4aa38"/>
+  <path d="M296 512Q512 288 728 512 512 736 296 512Z" fill="#391e50"/>
+  <path d="M321 512Q512 321 703 512 512 703 321 512Z" fill="#d4aa38"/>
+  <circle cx="512" cy="512" r="111" fill="#391e50"/>
+  <circle cx="512" cy="512" r="92" fill="#d4aa38"/>
+  <circle cx="512" cy="512" r="57" fill="#391e50"/>
+  <circle cx="479" cy="480" r="25" fill="#d4aa38"/>
+  <path d="M416 168C256 269 208 445 288 598 376 768 585 812 738 716c66-41 114-109 131-183 2-9 12-7 10 3-9 186-171 344-362 344-207 0-373-165-373-371 0-163 102-302 266-350 11-3 14 4 6 9Z" fill="#d4aa38"/>
+  <path d="M298 243C188 370 178 515 277 654c120 169 378 225 537 21-64 112-176 180-302 180-190 0-343-154-343-345 0-106 49-198 129-267Z" fill="#391e50"/>
+</svg>

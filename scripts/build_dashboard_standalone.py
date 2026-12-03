@@ -18,16 +18,25 @@ def main():
     css=(dist/'styles.css').read_text(encoding='utf-8')
     ornament=base64.b64encode((dist/'dragon-ornament.webp').read_bytes()).decode('ascii')
     css=css.replace('url("dragon-ornament.webp")',f'url("data:image/webp;base64,{ornament}")')
+    for name in ['logo.png','icons-unframed.png','banner-scroll.png']:
+        asset='assets/branding/'+name
+        encoded=base64.b64encode((dist/asset).read_bytes()).decode('ascii')
+        uri='data:image/png;base64,'+encoded
+        css=css.replace('url("'+asset+'")','url("'+uri+'")')
+        html=html.replace('src="'+asset+'"','src="'+uri+'"').replace('href="'+asset+'"','href="'+uri+'"')
     def strip(source):
         return re.sub(r'^import .*?;\s*$','',source,flags=re.M).replace('export ','')
     vendor=(dist/'vendor/marked.esm.js').read_text(encoding='utf-8')
     lexer_name=re.search(r'(\w+)\s+as\s+lexer\b',vendor).group(1)
     vendor=re.sub(r'export\s*\{[^}]+\}\s*;?',f'return {lexer_name};',vendor)
-    domain='const lexer=(()=>{'+vendor+'\n})();\n'+'\n'.join(strip((dist/name).read_text(encoding='utf-8')) for name in ['feature-state.mjs','domain.mjs','oracle-context.mjs','markdown-view.mjs','google-handoff.mjs','oracle-ui.mjs','variant-restrictions.mjs','event-planner.mjs'])
+    domain='const lexer=(()=>{'+vendor+'\n})();\n'+'\n'.join(strip((dist/name).read_text(encoding='utf-8')) for name in ['feature-state.mjs','domain.mjs'])
+    domain+='\nconst {variantRuleSet}=(()=>{'+strip((dist/'variant-rules.mjs').read_text(encoding='utf-8'))+'\nreturn {variantRuleSet};})();\n'
+    domain+='\n'.join(strip((dist/name).read_text(encoding='utf-8')) for name in ['variant-restrictions.mjs','event-planner.mjs'])
     workspace=(dist/'formation-workspace.global.js').read_text(encoding='utf-8')
-    domain+='\n'+workspace+'\nconst {renderFormationWorkspace,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility}=RosterWorkspace;'
+    domain+='\n'+workspace+'\nconst {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference}=RosterWorkspace;'
     domain+='\n'+(dist/'credits-footer.mjs').read_text(encoding='utf-8')
     app=strip((dist/'app.js').read_text(encoding='utf-8'))
+    app=re.sub(r'^  mountOracle\([\s\S]*?\);\s*$', '', app, flags=re.M)
     app=app.replace("const response=await fetch('./data.json');if(!response.ok)throw new Error('data unavailable');data=await response.json();", "data=JSON.parse(document.querySelector('#project-data').textContent);")
     html=html.replace('<link rel="stylesheet" href="styles.css">',f'<style>{css}</style>')
     library_key=hashlib.sha256(b'public-event-library/v1').hexdigest()+'.json'

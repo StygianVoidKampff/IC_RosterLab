@@ -1,6 +1,8 @@
-import {renderFormationWorkspace,renderAccountRoster,clearFormationWorkspace,renderChampionReference,renderVariantEligibility} from './formation-workspace.mjs';
+import {getSpoilersPreference} from './feature-state.mjs';
+import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference} from './formation-workspace.mjs';
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
+import {findEventChampion} from './variant-rules.mjs';
 import {TEAM_ORDER,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
 
 import {mountOracle} from './oracle-ui.mjs';
@@ -12,7 +14,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 
 
 
-const state={account:null,team:'The Art',mode:'lab',alternates:false,choices:{},versions:{}};
+const state={account:null,team:'The Art',mode:'lab',alternates:false,choices:{},versions:{},eventChampions:{}};
 
 let data;
 
@@ -41,10 +43,23 @@ function tabs(){
   if(latestSnapshot(data,state.account)&&!scoped(data,'formation_instances',state.account).length){
     const rosterTab=el('button','','Roster');rosterTab.id='tab-account-roster';rosterTab.setAttribute('role','tab');rosterTab.setAttribute('aria-selected','true');rosterTab.setAttribute('aria-controls','main');nav.append(rosterTab);$('#main').setAttribute('aria-labelledby',rosterTab.id);return;
   }
+  const selectedEventName=state.eventChampions[state.account];
+  const selectedEventChampion=selectedEventName?findEventChampion(data.champions,selectedEventName):null;
   TEAM_ORDER.forEach(name=>{
 
     const button=el('button','',name);button.id='tab-'+TEAM_ORDER.indexOf(name);button.setAttribute('role','tab');button.setAttribute('aria-selected',String(state.team===name));button.setAttribute('aria-controls','main');button.tabIndex=state.team===name?0:-1;
 
+    button.dataset.team=name;
+    if(selectedEventName){
+      const family=`${state.account}/${name}`,versionId=state.versions[family]??formationVersions(data,state.account,name)[0]?.id??null;
+      const view=teamView(data,state.account,name,state.choices[`${family}/${versionId}`]??{},versionId);
+      const included=view.cards.some(card=>selectedEventChampion?card.identity?.id===selectedEventChampion.id:card.name===selectedEventName);
+      if(included){
+        const check=el('span','squad-champion-check','\u2713');check.setAttribute('aria-hidden','true');button.append(check);
+        const description=`${selectedEventName} is in this lineup (v${view.instance.version??1}).`;
+        button.title=description;button.setAttribute('aria-description',description);
+      }
+    }
     button.addEventListener('click',()=>selectTeam(name));
 
     button.addEventListener('keydown',event=>{let index=TEAM_ORDER.indexOf(name);if(event.key==='ArrowRight')index=(index+1)%TEAM_ORDER.length;else if(event.key==='ArrowLeft')index=(index+TEAM_ORDER.length-1)%TEAM_ORDER.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=TEAM_ORDER.length-1;else return;event.preventDefault();selectTeam(TEAM_ORDER[index]);});nav.append(button);
@@ -73,25 +88,23 @@ function render(){
   document.dispatchEvent(new CustomEvent('roster:context'));
 
   tabs();const main=$('#main');const snapshot=latestSnapshot(data,state.account);
+  renderChestCodes($('#chest-codes'),{data,account:data.accounts.find(a=>a.id===state.account)});
   const connections=document.querySelector('a[href^="/settings"]');
   if(connections)connections.href='/settings?account='+encodeURIComponent(state.account);
 
   const date=value=>new Date(value).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 
-  $('#sync').textContent=snapshot?`Last roster sync · ${date(snapshot.provenance.gear_synced_at)}`:'No account sync yet';
   $('#lab-mode').hidden=state.mode!=='lab';
   $('#champion-reference').hidden=state.mode!=='champions';
-  $('#variant-eligibility').hidden=state.mode!=='eligibility';
+  $('#event-plan').hidden=state.mode!=='event-plan';
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.labMode===state.mode)));
+  renderEventPlan($('#event-context'),{data,accountId:state.account,workspaceContainer:$('#event-plan'),active:state.mode==='event-plan',generalRequest:state.generalEligibilityRequest,onInspectChampion:champion=>{state.eventChampions[state.account]=champion.name;state.championRequest={name:champion.name,revision:(state.championRequest?.revision??0)+1};if(state.mode==='champions')render();if(state.mode==='lab'){tabs();document.dispatchEvent(new CustomEvent('roster:show-variant-targets'));}},onOpenEvents:()=>{state.mode='event-plan';render();}});
+  if(state.mode==='event-plan')return;
   if(state.mode==='champions'){
-    renderChampionReference($('#champion-reference'),{data,accountId:state.account});
+    renderChampionReference($('#champion-reference'),{data,accountId:state.account,championRequest:state.championRequest});
     return;
   }
-  if(state.mode==='eligibility'){
-    const selected=teamView(data,state.account,state.team,selectedChoices(),selectedVersionId());
-    renderVariantEligibility($('#variant-eligibility'),{data,accountId:state.account,squad:{name:state.team,cards:selected.cards}});
-    return;
-  }
+
 
   if(!snapshot){clearFormationWorkspace(main);empty(main);return;}
 
@@ -123,15 +136,18 @@ function mountVariantTargets(){
   const scroll=strip.querySelector('.variant-scroll');
   const popup=strip.querySelector('.variant-coverage');
   const targets=[...scroll.querySelectorAll('button')];
-  let selected=-1,hovered=-1,focused=-1;
+  let selected=-1,hovered=-1,focused=-1,pointer=null;
 
   function positionPopup(){
     if(popup.hidden)return;
-    const anchor=targets[hovered>=0?hovered:focused].getBoundingClientRect();
-    const bounds=strip.getBoundingClientRect();
-    const width=popup.offsetWidth;
-    const center=anchor.left+anchor.width/2-bounds.left;
-    popup.style.left=`${Math.max(0,Math.min(center-width/2,bounds.width-width))}px`;
+    const target=targets[hovered>=0?hovered:focused];
+    if(!target)return;
+    const anchor=target.getBoundingClientRect();
+    const x=hovered>=0&&pointer?pointer.x:anchor.left+anchor.width/2;
+    const y=hovered>=0&&pointer?pointer.y:anchor.bottom;
+    popup.style.left=`${Math.max(8,Math.min(x+12,window.innerWidth-popup.offsetWidth-8))}px`;
+    popup.style.top=`${y+14}px`;
+    popup.style.maxHeight=`${Math.max(0,window.innerHeight-y-22)}px`;
   }
 
   function showCoverage(){
@@ -179,8 +195,12 @@ function mountVariantTargets(){
     target.setAttribute('aria-label',`${dps} minimum DPS, Zone ${zone}, Variant ${variant} Tier ${tier}`);
     target.addEventListener('pointerenter',event=>{
       if(event.pointerType==='touch')return;
-      hovered=index;
+      hovered=index;pointer={x:event.clientX,y:event.clientY};
       showCoverage();
+    });
+    target.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch')return;
+      pointer={x:event.clientX,y:event.clientY};positionPopup();
     });
     target.addEventListener('focus',()=>{
       if(target.matches(':focus-visible'))focused=index;
@@ -197,15 +217,16 @@ function mountVariantTargets(){
   });
 
   strip.addEventListener('pointerleave',()=>{
-    hovered=-1;
+    hovered=-1;pointer=null;
     showCoverage();
   });
   order.addEventListener('pointerenter',()=>{
-    hovered=-1;
+    hovered=-1;pointer=null;
     showCoverage();
   });
   scroll.addEventListener('scroll',positionPopup);
   window.addEventListener('resize',positionPopup);
+  window.addEventListener('scroll',positionPopup,{passive:true});
 
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!popup.hidden){
@@ -219,6 +240,8 @@ function mountVariantTargets(){
   };
 }
 
+let oracleEvent=null;
+document.addEventListener('roster:event-selected',event=>{oracleEvent=event.detail;});
 mountEventPlanner(mountVariantTargets());
 const themeSelect=$('#theme');
 
@@ -261,8 +284,18 @@ try{
 
   if(data.schema_version!==2)throw new Error('Unsupported model');
 
-  state.account=data.accounts[0].id;data.accounts.forEach(a=>{const option=el('option','',a.label);option.value=a.id;$('#account').append(option);});$('#account').addEventListener('change',event=>{state.account=event.target.value;render();});render();
-  document.querySelectorAll('[data-lab-mode]').forEach(button=>button.addEventListener('click',()=>{state.mode=button.dataset.labMode;render();}));
+  state.account=data.accounts[0].id;data.accounts.forEach(a=>{const option=el('option','',a.platform);option.value=a.id;$('#account').append(option);});$('#account').addEventListener('change',event=>{state.account=event.target.value;render();});render();
+  document.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||state.mode!=='lab'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+    if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.dataset.team??button.textContent).filter(name=>TEAM_ORDER.includes(name));
+    if(teams.length<2)return;
+    event.preventDefault();
+    const index=teams.indexOf(state.team),step=event.key==='ArrowRight'?1:-1;
+    selectTeam(teams[(index+step+teams.length)%teams.length]);
+  });
+  document.querySelectorAll('[data-lab-mode]').forEach(button=>button.addEventListener('click',()=>{state.mode=button.dataset.labMode;if(state.mode==='event-plan')state.generalEligibilityRequest=(state.generalEligibilityRequest??0)+1;render();}));
   const rosterRefresh=$('#roster-refresh'),syncNotice=$('#roster-sync-status');
   let noticeTimer;
   function showSyncNotice(message,error=false){
@@ -273,28 +306,31 @@ try{
   if(rosterRefresh.disabled)rosterRefresh.title='Open the local app to sync roster data.';
   rosterRefresh.addEventListener('click',async()=>{
     if(rosterRefresh.disabled)return;
-    const accountId=state.account,label=data.accounts.find(a=>a.id===accountId)?.label??'Account';
     rosterRefresh.disabled=true;rosterRefresh.classList.add('syncing');rosterRefresh.setAttribute('aria-busy','true');$('#account').disabled=true;
-    showSyncNotice(`Syncing ${label}…`);
+    showSyncNotice('Refreshing events, champions, codes and connected accounts...');
     try{
-      const response=await fetch('/api/local/sync-roster',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId})});
-      const result=await response.json();if(!response.ok)throw Error(result.error??'Roster sync failed.');
+      const response=await fetch('/api/local/daily-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({force:true,includeSpoilers:getSpoilersPreference()})});
+      const result=await response.json();if(!response.ok)throw Error(result.error??'Refresh failed.');
       const refreshed=await fetch('./data.json',{cache:'no-store'});
       if(!refreshed.ok)throw Error('Roster saved. Refresh the page to load the updated cards.');
       const next=await refreshed.json();if(next.schema_version!==2)throw Error('Roster saved. Refresh the page to reload the dashboard.');
       Object.assign(data,next);render();
       try{localStorage.setItem('ic-roster-lab.roster-updated',String(Date.now()));}catch{}
-      rosterRefresh.title=`Refresh roster · Last synced ${new Date(result.synced_at).toLocaleString()}`;
-      showSyncNotice(`${label} synced · ${result.owned} champions · ${result.legendary_slots} Legendary slots`);
+      document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result.events}));
+      document.dispatchEvent(new CustomEvent('roster:daily-refreshed',{detail:result}));
+      const failures=Object.entries(result.sources).filter(([,source])=>source.error).map(([id])=>id.startsWith('roster:')?(data.accounts.find(a=>a.id===id.slice(7))?.platform??'Account'):id.startsWith('events:')?'Events':id==='champions'?'Champion reference':'Codes');
+      showSyncNotice(failures.length?'Refresh incomplete: '+failures.join(', ')+'. Saved data retained.':'Events, champion reference, codes and all connected accounts refreshed.',!!failures.length);
     }catch(error){showSyncNotice(error.message,true);}
     finally{rosterRefresh.disabled=false;rosterRefresh.classList.remove('syncing');rosterRefresh.removeAttribute('aria-busy');$('#account').disabled=false;}
   });
 
-  mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId()})});
+  mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId(),event_id:oracleEvent?.eventId??$('#planner-event').value,
+    event_edition:document.querySelector('[aria-label="Event to plan"]')?.value,
+    event_name:document.querySelector('.event-plan-frame-heading')?.textContent})});
   let lastRosterNotice=null;
-  async function refreshSyncedRoster(){
+  async function refreshSyncedRoster(force=false){
     if(location.protocol==='file:')return;
-    const notice=localStorage.getItem('ic-roster-lab.roster-updated');
+    const notice=force?String(Date.now()):localStorage.getItem('ic-roster-lab.roster-updated');
     if(!notice||notice===lastRosterNotice)return;
     try{
       const response=await fetch('./data.json',{cache:'no-store'});if(!response.ok)return;
@@ -302,6 +338,7 @@ try{
       Object.assign(data,next);lastRosterNotice=notice;render();
     }catch{/* Keep the visible account if the local server is restarting. */}
   }
+  document.addEventListener('roster:daily-refreshed',()=>void refreshSyncedRoster(true));
   window.addEventListener('storage',event=>{if(event.key==='ic-roster-lab.roster-updated')void refreshSyncedRoster();});
   window.addEventListener('focus',()=>void refreshSyncedRoster());
 

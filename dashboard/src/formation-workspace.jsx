@@ -1,10 +1,15 @@
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ChampionReference} from './champion-reference.jsx';
-import {VariantEligibility} from './variant-eligibility.jsx';
+import {EventPlan} from './event-plan.jsx';
+import {ChestCodes} from './chest-codes.jsx';
 import {teamView,manualBenchmark,benchmark,portraitUrl,benchmarkLabels,benchSeats,accountRoster} from './domain.mjs';
 
 const roots=new WeakMap();
+export function renderChestCodes(container,props){
+  if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
+  roots.get(container).render(<ChestCodes {...props}/>);
+}
 const fmt=n=>n==null?'—':n.toLocaleString(undefined,{maximumFractionDigits:1});
 const gearFmt=n=>n==null?'—':n.toLocaleString(undefined,{useGrouping:false,maximumFractionDigits:1});
 export function clearFormationWorkspace(container){roots.get(container)?.unmount();roots.delete(container);container.replaceChildren();}
@@ -16,9 +21,9 @@ export function renderChampionReference(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
   roots.get(container).render(<ChampionReference {...props}/>);
 }
-export function renderVariantEligibility(container,props){
+export function renderEventPlan(container,props){
   if(!roots.has(container)){container.replaceChildren();roots.set(container,createRoot(container));}
-  roots.get(container).render(<VariantEligibility {...props}/>);
+  roots.get(container).render(<EventPlan {...props}/>);
 }
 
 export function renderAccountRoster(container,props){
@@ -94,8 +99,9 @@ function ChampionCard({seat,card,editing,catalog,disabled,dps,setDps,onChoose,al
   return <article className={'lab-champion'+(isDps?' is-dps':'')+(editing?' is-editing':'')}>
     <span className="lab-seat-corner">Seat <strong>{seat}</strong></span>
     <div className="lab-champion-top"><div className="lab-portrait-wrap">{url&&!failed?<img src={url} alt={card.name} className="lab-portrait" onError={()=>setFailed(true)} referrerPolicy="no-referrer"/>:<div className="lab-portrait-fallback">{card.name.slice(0,2)}</div>}</div><div className="lab-card-stats"><div className="lab-card-stat"><span>Avg Item Level</span><strong>{fmt(card.level==null?null:Math.ceil(card.level))}</strong></div><div className="lab-card-stat gilded" title="Average level across equipped Legendary items"><span>Avg Legendary Level</span><strong>{card.gear.length?fmt(averageLegendary):'—'}</strong></div></div><div className="lab-champion-identity">{editing?<select aria-label={`Champion in seat ${seat}`} value={card.name} disabled={disabled} onChange={e=>onChoose(e.target.value)}>{catalog.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select>:<h2>{card.name}</h2>}<span className={'lab-role'+(isDps?' dps':'')} title={roster?undefined:"Core means the default choice saved in this formation"}>{roster?(card.roles.join(' / ')||'Role unavailable'):isDps?'Primary DPS':card.roles.filter(r=>r!=='DPS').join(' / ')||'Core'}</span></div></div>
-    <div className="lab-gear">{Array.from({length:6},(_,i)=>{const g=card.gear.find(g=>g.slot===i+1);return <div key={i} className={'lab-gear-cell'+(g?.legendary?' legendary':'')} title={g?.legendary?.effect??`Slot ${i+1}`}><span className="lab-slot-label">S{i+1}</span><span className="lab-slot-value">{g?gearFmt(g.item_level):'—'}</span><span className="lab-legend-strip">{g?.legendary?`L${g.legendary.legendary_level}`:''}</span></div>;})}</div>
+    <div className="lab-gear">{Array.from({length:6},(_,i)=>{const g=card.gear.find(g=>g.slot===i+1);return <div key={i} className={'lab-gear-cell'+(g?.legendary?' legendary':'')} title={g?.legendary?.effect??(card.state?.empty_slots?.includes(i+1)?`No equipment in slot ${i+1}`:`Slot ${i+1}`)}><span className="lab-slot-label">S{i+1}</span><span className="lab-slot-value">{g?gearFmt(g.item_level):'—'}</span><span className="lab-legend-strip">{g?.legendary?`L${g.legendary.legendary_level}`:''}</span></div>;})}</div>
     {editing&&<button className={'lab-dps-action'+(isDps?' selected':'')} disabled={disabled} onClick={()=>setDps(isDps?'':card.name)}>{isDps?'✓ Primary DPS':'Set as DPS'}</button>}
+    {card.state?.owned&&card.state.empty_slots?.length===6&&<p className="lab-card-notice">No equipment yet</p>}
     {card.state&&!card.state.owned&&<p className="lab-card-notice">Not owned on this account</p>}
     {alternates&&!editing&&card.options.length>1&&<div className="lab-swaps"><span>Swap</span>{card.options.filter(n=>n!==card.name).map(name=><button key={name} onClick={()=>onSwap(name)}>{name}</button>)}</div>}
   </article>;

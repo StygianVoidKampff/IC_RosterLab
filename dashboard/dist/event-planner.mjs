@@ -1,3 +1,4 @@
+import {getSpoilersPreference,subscribeSpoilersPreference} from './feature-state.mjs';
 import {variantRestrictions} from './variant-restrictions.mjs';
 
 export function defaultEventId(events,now=Date.now()){
@@ -33,8 +34,8 @@ export function mountEventPlanner(clearTarget){
     dps:button.querySelector('.target-dps').textContent
   }));
   const snapshot=document.querySelector('#event-library-data');
-  let library={events:[],currentId:null},selectionExplicit=false;
-  let targetZone=null,tierCells=[];
+  let library={events:[],currentId:null},selectionExplicit=false,externalSelection=null;
+  let targetZone=null,tierCells=[],dailyStamp=null;
   const clearButton=panel.querySelector('#planner-clear-target');
   panel.querySelector('#planner-clear-target').addEventListener('click',clearTarget);
   const activeEvent=()=>library.events.find(event=>event.id===eventSelect.value);
@@ -92,11 +93,12 @@ export function mountEventPlanner(clearTarget){
   });
   function setExpanded(open){
     toggle.setAttribute('aria-expanded',String(open));
-    toggle.textContent=open?'▾ Events':'▸ Events';
+    toggle.textContent=open?'▾ Variant targets':'▸ Variant targets';
     body.hidden=!open;
     if(!open)closeRules();
   }
   toggle.addEventListener('click',()=>setExpanded(body.hidden));
+  document.addEventListener('roster:show-variant-targets',()=>setExpanded(true));
   document.addEventListener('pointerdown',event=>{
     if(rulesButton&&!rulesPopup.contains(event.target)&&!rulesButton.closest('td').contains(event.target))closeRules();
   });
@@ -206,6 +208,7 @@ export function mountEventPlanner(clearTarget){
       championSelect.append(option);
     }
     if([...championSelect.options].some(option=>option.value===champion))championSelect.value=champion;
+    if(externalSelection?.eventId===eventSelect.value&&[...championSelect.options].some(option=>option.value===externalSelection.championName))championSelect.value=externalSelection.championName;
     championSelect.disabled=!championSelect.options.length;
     renderVariants();
   }
@@ -222,7 +225,7 @@ export function mountEventPlanner(clearTarget){
       eventSelect.append(option);
     }
     const defaultId=defaultEventId(visible);
-    const preferred=preferCurrent||!selectionExplicit?defaultId:previous;
+    const preferred=externalSelection?.eventId??(preferCurrent||!selectionExplicit?defaultId:previous);
     if([...eventSelect.options].some(option=>option.value===preferred))eventSelect.value=preferred;
     else if(defaultId)eventSelect.value=defaultId;
     eventSelect.title=activeEvent()?.isSpoiler?'Upcoming preview is tentative. Recurring roster details may reflect previous editions.':'Published event roster';
@@ -238,29 +241,49 @@ export function mountEventPlanner(clearTarget){
       const options=method==='POST'?{
         method,
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({includeSpoilers:spoilers.checked,onlyIfStale:automatic})
+        body:JSON.stringify(automatic?{includeSpoilers:spoilers.checked}:{includeSpoilers:spoilers.checked,onlyIfStale:false})
       }:{method};
-      const response=await fetch('/api/local/event-library',options);
+      const response=await fetch(automatic?'/api/local/daily-refresh':'/api/local/event-library',options);
       if(!response.ok){
         const error=await response.json().catch(()=>null);
         throw Error(error?.error??'Open the local lab to sync events.');
       }
-      fillEvents(await response.json(),method==='POST'&&!automatic);
+      const result=await response.json();
+      fillEvents(automatic?result.events:result,method==='POST'&&!automatic);
+      if(automatic){
+        const stamp=JSON.stringify(result.sources);
+        if(stamp!==dailyStamp){dailyStamp=stamp;document.dispatchEvent(new CustomEvent('roster:daily-refreshed',{detail:result}));}
+      }
       document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:library}));
       const checked=spoilers.checked?library.spoilersSyncedAt:library.syncedAt;
-      sync.title=checked?`Sync events · Last checked ${new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(checked))} · Automatic daily sync`:'Sync public event data';
+      sync.title=checked?`Sync events · Last checked ${new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(checked))} · Daily refresh of all sources`:'Sync public event data';
       status.textContent=library.events.length?'':'No saved events yet. Sync to load events.';
     }catch(error){status.textContent=error.message+' Saved events remain available.';}
     finally{sync.disabled=false;spoilers.disabled=false;}
   }
 
-  spoilers.checked=true;
+  spoilers.checked=getSpoilersPreference();
+  subscribeSpoilersPreference(enabled=>{
+    spoilers.checked=enabled;
+    fillEvents(library);
+    if(enabled&&!snapshot)void loadLibrary('POST',true);
+  });
+  document.addEventListener('roster:event-selected',event=>{
+    externalSelection=event.detail;selectionExplicit=true;spoilers.checked=event.detail.spoilers;
+    fillEvents(library);
+  });
+  document.addEventListener('roster:events-updated',event=>fillEvents(event.detail));
   spoilers.addEventListener('change',()=>{
     fillEvents(library);
     if(spoilers.checked&&!snapshot)loadLibrary('POST',true);
   });
   eventSelect.addEventListener('change',()=>{selectionExplicit=true;fillChampions();});
-  championSelect.addEventListener('change',renderVariants);
+  championSelect.addEventListener('change',()=>{
+    externalSelection={eventId:eventSelect.value,championName:championSelect.value,spoilers:spoilers.checked};
+    selectionExplicit=true;
+    renderVariants();
+    document.dispatchEvent(new CustomEvent('roster:event-champion-request',{detail:externalSelection}));
+  });
   if(snapshot){
     fillEvents(JSON.parse(snapshot.textContent));
     if(!library.events.length)status.textContent='Saved events will appear here after a sync and dashboard export.';
@@ -272,7 +295,8 @@ export function mountEventPlanner(clearTarget){
   fillEvents(library);
   // Runs even with the panel collapsed. Server timestamps throttle checks across tabs/reloads.
   void loadLibrary('GET').then(()=>loadLibrary('POST',true));
-  setInterval(()=>{if(!document.hidden)void loadLibrary('POST',true);},60*60*1000);
+  // Frequent local checks update open views; persisted server timestamps limit external pulls to daily.
+  setInterval(()=>{if(!document.hidden)void loadLibrary('POST',true);},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void loadLibrary('POST',true);});
   sync.addEventListener('click',()=>{
     setExpanded(true);

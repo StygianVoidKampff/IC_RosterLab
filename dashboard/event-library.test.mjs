@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPublishedEvents,readUpcomingEvents,readArchiveVariants,readDefinitionVariants,createEventSync,savedEvents} from './local/event-library.mjs';
+import {readPublishedEvents,readEventAugments,readUpcomingEvents,readArchiveVariants,readDefinitionVariants,createEventSync,savedEvents} from './local/event-library.mjs';
 import {defaultEventId} from './dist/event-planner.mjs';
 
 test('Planner defaults to a current event, otherwise the nearest upcoming event regardless of source order',()=>{
@@ -90,4 +90,11 @@ test('Source failures preserve saved events and throttle retries without blockin
   assert.deepEqual(await savedEvents(store),before);
   await sync({onlyIfStale:true});assert.equal(calls,2);
   fail=false;await sync();assert.equal(calls,3);
+});
+
+test('Published event augments retain source mechanics separately from champion abilities and offers',()=>{
+  const augmented=contents+'[h2]Event Augments[/h2][list][*][b]Supercharged Damage Boon[/b]: More damage per Boon level.[/*][*][b]Golden Offers[/b]: A discount on a weekly offer.[/*][/list][h2]Other news[/h2]Not an augment.';
+  assert.deepEqual(readEventAugments(augmented),['Supercharged Damage Boon: More damage per Boon level.','Golden Offers: A discount on a weekly offer.']);
+  const parsed=readPublishedEvents({appnews:{newsitems:[{...feed.appnews.newsitems[0],contents:augmented}]}})[0];assert.equal(parsed.augments.length,2);assert.equal(parsed.source,'https://store.steampowered.com/news/app/627690/view/123');
+  assert.equal(readEventAugments(contents),null);
 });

@@ -1,0 +1,76 @@
+#!/usr/bin/env sh
+set -eu
+
+REPO_ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+cd "$REPO_ROOT"
+
+usage() {
+  cat <<'EOF'
+Usage: ./dev <command> [options]
+
+Commands:
+  stack-up   Ensure private/project.json exists, export data, build UI, and start the local server
+  build      Export validated dashboard data and build the dashboard UI
+  test       Run Python (unittest) and dashboard (node --test) test suites
+  help       Show this help message
+
+Options for stack-up:
+  --install   Run 'npm --prefix dashboard install' even if dashboard/node_modules exists
+  --no-build  Skip 'npm --prefix dashboard run build:ui'
+EOF
+}
+
+run_export_and_build() {
+  force_install=0
+  skip_build=0
+  for arg in "$@"; do
+    case "$arg" in
+      --install) force_install=1 ;;
+      --no-build) skip_build=1 ;;
+      *) echo "Unknown option: $arg" >&2; usage; exit 1 ;;
+    esac
+  done
+
+  mkdir -p private
+  if [ ! -f private/project.json ]; then
+    cp examples/project.json private/project.json
+    echo "Initialized private/project.json from examples/project.json"
+  fi
+
+  python scripts/export_dashboard.py
+
+  if [ "$force_install" -eq 1 ] || [ ! -d dashboard/node_modules ]; then
+    npm --prefix dashboard install
+  fi
+
+  if [ "$skip_build" -eq 0 ]; then
+    npm --prefix dashboard run build:ui
+  fi
+}
+
+cmd="${1:-help}"
+if [ "$#" -gt 0 ]; then
+  shift
+fi
+
+case "$cmd" in
+  stack-up)
+    run_export_and_build "$@"
+    exec npm --prefix dashboard run start:local
+    ;;
+  build)
+    run_export_and_build "$@"
+    ;;
+  test)
+    python -m unittest discover -s tests
+    npm --prefix dashboard test
+    ;;
+  help|-h|--help)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage
+    exit 1
+    ;;
+esac

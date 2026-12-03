@@ -11,9 +11,9 @@ export function normalizeWiki(raw){
     return {id:c.id,name:text(c.name),fullName:text(c.nameFull||c.name),shortName:text(c.nameShort),seat:c.seat||null,roles:text(c.roles),species:text(c.species),classes:text(c.classes),alignment:text(c.alignment),gender:text(c.gender),affiliations:text(c.affiliations),affiliationsKnown:typeof c.affiliations==='string',backstory:text(c.backstory),spoiler:!!c.spoiler,stats:(c.stats??[]).slice(0,6).map(n=>n!=null&&Number.isFinite(Number(n))?Number(n):null),potentialStats:(c.statsFeats??[]).slice(0,6).map(n=>n!=null&&Number.isFinite(Number(n))?Number(n):null),patrons:(c.patrons??[]).filter(p=>p&&p!=='-').map(text),abilities:named(c.abilities),specializations:named(c.specs),attacks:named([...(c.attacks?.base??[]),...(c.attacks?.ult??[])]),equipment:(c.items??[]).slice(0,6).map((slot,index)=>({slot:index+1,name:text(slot.items?.at(-1)?.name),description:text(slot.effect)})),feats:(c.feats?.normal??[]).slice(0,200).map(f=>({name:text(f.name),description:text(f.effect),source:text(f.source)})),source:WIKI_SOURCE+(slug?'#'+slug:''),portrait:`https://ic-img.byteglow.com/img/champions/${c.id}.png`};
   }).sort((a,b)=>a.name.localeCompare(b.name));
 }
-export async function loadChampionReference(bucket,{fetchPublic=fetch,now=Date.now}={}){
+async function readChampionReference(bucket,{fetchPublic=fetch,now=Date.now,force=false}={}){
   const stored=await bucket.get('public-champion-wiki/v3'),cached=stored?await stored.json():null;
-  if(cached&&now()-Date.parse(cached.checkedAt)<86400000)return cached;
+  if(!force&&cached&&now()-Date.parse(cached.checkedAt)<86400000)return cached;
   try{
     const response=await fetchPublic(WIKI_SOURCE+'championData.json',{signal:AbortSignal.timeout(20000),redirect:'error'});
     if(!response.ok)throw Error();
@@ -22,4 +22,11 @@ export async function loadChampionReference(bucket,{fetchPublic=fetch,now=Date.n
     const result={champions,source:WIKI_SOURCE,credit:'Champion reference by Emmotes’ Idle Champions Wiki',checkedAt:new Date(now()).toISOString()};
     await bucket.put('public-champion-wiki/v3',JSON.stringify(result));return result;
   }catch{if(cached)return {...cached,stale:true};throw Error('Champion wiki is unavailable. Try again shortly.');}
+}
+
+const pendingReferences=new WeakMap();
+export function loadChampionReference(bucket,options={}){
+  if(pendingReferences.has(bucket))return pendingReferences.get(bucket);
+  const pending=readChampionReference(bucket,options).finally(()=>{if(pendingReferences.get(bucket)===pending)pendingReferences.delete(bucket);});
+  pendingReferences.set(bucket,pending);return pending;
 }

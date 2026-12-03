@@ -1,5 +1,7 @@
 # Canonical model v2
 
+Owned champions can have zero to six equipped items. Direct sync records `empty_slots` explicitly alongside sparse `gear`; equipped and empty slots must partition S1–S6 without overlap. Empty slots have no invented item level or Legendary. Older snapshots without `empty_slots` still require six gear records. A new sync rejects the unexpected disappearance of a previously equipped item, while accepting newly unlocked or partially geared champions.
+
 ChampionState optionally contains `feats`: available `slots`, `equipped_ids`, and `owned` feat records with ID, name, six stat bonuses (STR/DEX/CON/INT/WIS/CHA), and nullable alignment override. This inventory belongs to its account snapshot; absence in an older snapshot means unverified, not an empty inventory. Direct sync normalizes these safe fields from `getuserdetails` and `hero_feat_defines`, without retaining raw user records or credentials.
 
 Formation versions are immutable FormationInstance records. A family is identified by `(account_id, name)` and a saved version by its unique instance UUID and integer `version`. Legacy instances are implicitly v1. New saves append the next family version with `parent_instance_id`, `created_at`, a change note, and a copied recipe, initially `untested`. Templates and older recipes stay unchanged. A parent may be an older version in the same family; saving from v1 after v2 creates v3 based on v1. Version numbers never overwrite previous saves.
