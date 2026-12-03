@@ -1,23 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dnd">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="Your Idle Champions formations, equipment and account-tested benchmarks. Account data powered by Byteglow.">
   <title>IC Roster Lab · Idle Champions</title>
+  <link rel="icon" type="image/png" href="assets/branding/logo.png">
+  <script>try{const theme=localStorage.getItem('ic-roster-lab.theme');if(theme==='system')delete document.documentElement.dataset.theme;else if(['light','dark','dnd'].includes(theme))document.documentElement.dataset.theme=theme;}catch{}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="shell">
     <header class="topbar">
-      <div class="app-brand"><img src="dragon-ornament.webp" alt=""/><span>IC Roster Lab</span></div>
-      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true">Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false">Champions</button><button type="button" data-lab-mode="event-plan" aria-pressed="false">Eligibility</button></nav>
-      <div id="chest-codes"></div>
+      <div class="app-brand"><img src="assets/branding/logo.png" alt=""/><img class="app-brand-banner" src="assets/branding/banner-scroll.png" alt="IC Roster Lab"/></div>
+      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true"><span class="brand-icon brand-icon-formations" aria-hidden="true"></span>Formations</button><button type="button" data-lab-mode="champions" aria-pressed="false"><span class="brand-icon brand-icon-champions" aria-hidden="true"></span>Champions</button><button type="button" data-lab-mode="event-plan" aria-pressed="false"><span class="brand-icon brand-icon-eligibility" aria-hidden="true"></span>Eligibility</button></nav>
       <div class="account-controls">
+        <div id="chest-codes"></div>
   <select id="account" class="header-account-picker" aria-label="Game account"></select>
-        <button id="roster-refresh" class="header-icon-button" type="button" aria-label="Refresh all sources and accounts" title="Refresh events, champions, codes and all connected accounts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.1 8a7.5 7.5 0 0 1 12.4-3L20 8M4 16l2.5 3A7.5 7.5 0 0 0 18.9 16"/></svg></button>
-        <details class="header-settings" id="header-settings"><summary class="header-icon-button" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 3-.7 2.2-2 .9-2.2-.6-2 3.5 1.5 1.7v2.6L2.6 15l2 3.5 2.2-.6 2 .9.7 2.2h5l.7-2.2 2-.9 2.2.6 2-3.5-1.5-1.7v-2.6L21.4 9l-2-3.5-2.2.6-2-.9L14.5 3Z"/><circle cx="12" cy="12" r="3"/></svg></summary>
-          <div class="header-settings-panel"><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd">Dungeons &amp; Dragons</option></select></label><a id="connections-link" href="/settings">Settings &amp; connections <span aria-hidden="true">↗</span></a></div>
+        <button id="roster-refresh" class="header-icon-button" type="button" aria-label="Refresh all sources and accounts" title="Refresh events, champions, codes and all connected accounts" disabled><span class="brand-icon brand-icon-refresh" aria-hidden="true"></span></button>
+        <details class="header-settings" id="header-settings"><summary class="header-icon-button" aria-label="Settings" title="Settings"><span class="brand-icon brand-icon-settings" aria-hidden="true"></span></summary>
+          <div class="header-settings-panel"><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd" selected>Dungeons &amp; Dragons</option></select></label><a id="connections-link" href="/settings">Settings &amp; connections <span aria-hidden="true">↗</span></a></div>
         </details>
       </div>
     </header>

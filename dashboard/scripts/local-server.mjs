@@ -1,4 +1,6 @@
 import http from 'node:http';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -50,14 +52,18 @@ const forwardedOrigin=forwardedHost?`https://${forwardedHost}`:null;
 const token=crypto.randomBytes(32).toString('hex');
 const sessionCookie=`ic_local=${token}; HttpOnly; SameSite=Strict; Path=/${inCodespaces?'; Secure':''}`;
 const vaultFile=path.join(privateDir,'game-connections.json'),envFile=path.join(root,'.env.local');
-function apiKey(){if(inCodespaces)return '';const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';const line=text.split(/\r?\n/).find(l=>/^OPENAI_API_KEY=/.test(l));return line?line.slice(15).trim().replace(/^['"]|['"]$/g,''):process.env.OPENAI_API_KEY??'';}
+function oracleSetting(name){
+  const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
+  const line=text.split(/\r?\n/).find(l=>l.startsWith(name+'='));
+  return process.env[name]??line?.slice(name.length+1).trim().replace(/^['"]|['"]$/g,'')??'';
+}
 const bucket={async get(key){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json');if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,'utf8'));return {etag:value.etag,json:async()=>JSON.parse(value.text)};},async put(key,text,options={}){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json'),previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;if(options.onlyIf instanceof Headers&&previous)return null;if(options.onlyIf?.etagMatches&&options.onlyIf.etagMatches!==previous?.etag)return null;const etag=crypto.createHash('sha256').update(text).digest('hex');fs.writeFileSync(file+'.tmp',JSON.stringify({etag,text}));fs.renameSync(file+'.tmp',file);return {etag};}};
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json'};
-const assets={};for(const name of ['index.html','styles.css','app.js','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-budget.mjs','oracle-facts.mjs','markdown-view.mjs','google-handoff.mjs','event-planner.mjs','variant-restrictions.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml'};
+const assets={};for(const name of ['index.html','styles.css','app.js','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-icon.svg','markdown-view.mjs','event-planner.mjs','variant-restrictions.mjs','variant-rules.mjs','event-mechanics.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
 assets['/dragon-ornament.webp']={body:fs.readFileSync(path.join(dist,'dragon-ornament.webp')),type:'image/webp'};
+for(const name of ['logo.png','icons-unframed.png','banner-scroll.png'])assets['/assets/branding/'+name]={body:fs.readFileSync(path.join(dist,'assets/branding',name)),type:'image/png'};
 assets['/data.json']={body:JSON.stringify(data),type:'application/json'};
 if(inCodespaces)assets['/index.html'].body=assets['/index.html'].body.replace('<a id="connections-link" href="/settings">','<a id="connections-link" href="/settings" hidden>');
-assets['/oracle-ui.mjs'].body=assets['/oracle-ui.mjs'].body.replaceAll('Saved to this signed-in account’s cloud journal.','Saved on this computer for the selected game account.').replaceAll('ChatGPT sign-in identifies you; this Oracle uses the Site’s API project.','Local app · credentials stay on this computer. Oracle requests use your OpenAI API project.');
 const worker=createWorker(assets,data);
 const syncEvents=createEventSync(bucket,data.champions);
 function send(res,status,value,type='application/json'){res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Set-Cookie':sessionCookie});res.end(type.startsWith('application/json')?JSON.stringify(value):value);}
@@ -141,7 +147,7 @@ async function handleRequest(req,res){
       send(res,404,{error:'Connections are available in the desktop setup.'});return;
     }
     if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
-    if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!apiKey(),accounts:gameStatus()});return;}
+    if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!oracleSetting('OPENROUTER_API_KEY'),accounts:gameStatus()});return;}
     if(url.pathname==='/api/local/champion-reference'&&req.method==='GET'){
       try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
@@ -193,10 +199,10 @@ async function handleRequest(req,res){
     }
     if(url.pathname==='/api/local/connections'&&req.method==='POST'){
       const input=JSON.parse(body.toString());
-      if(input.type==='openai'){
-        if(typeof input.api_key!=='string'||!/^sk-[A-Za-z0-9_-]+$/.test(input.api_key))throw Error('Enter a valid API key.');
+      if(input.type==='openrouter'){
+        if(typeof input.api_key!=='string'||!/^sk-or-[A-Za-z0-9_-]+$/.test(input.api_key))throw Error('Enter a valid API key.');
         const previous=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
-        const lines=previous.split(/\r?\n/).filter(l=>!/^OPENAI_API_KEY=/.test(l));lines.push('OPENAI_API_KEY='+input.api_key);fs.writeFileSync(envFile,lines.join('\n')+'\n',{mode:0o600});
+        const lines=previous.split(/\r?\n/).filter(l=>!/^OPENROUTER_API_KEY=/.test(l));lines.push('OPENROUTER_API_KEY='+input.api_key);fs.writeFileSync(envFile,lines.join('\n')+'\n',{mode:0o600});
       }else if(input.type==='game'){
         if(!data.accounts.some(a=>a.id===input.account_id))throw Error('Unknown account.');
         if(typeof input.user_id!=='string'||typeof input.hash!=='string'||!input.user_id.trim()||!input.hash.trim()||input.user_id.length>200||input.hash.length>1000)throw Error('Enter the account userId and hash.');
@@ -238,8 +244,14 @@ async function handleRequest(req,res){
     }
     if(url.pathname.startsWith('/api/local/')){send(res,404,{error:'Not found'});return;}
     const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value&&name!=='oai-authenticated-user-id'&&!(onLan&&name==='authorization'))headers.set(name,String(value));headers.set('oai-authenticated-user-id','local-player');
-    const response=await worker.fetch(new Request(url,{method:req.method,headers,...(body.length?{body}: {})}),{OPENAI_API_KEY:apiKey(),BUCKET:bucket});
-    res.writeHead(response.status,{...Object.fromEntries(response.headers),'Set-Cookie':sessionCookie});res.end(Buffer.from(await response.arrayBuffer()));
+    const connection=new AbortController();
+    res.once('close',()=>{if(!res.writableEnded)connection.abort();});
+    const response=await worker.fetch(new Request(url,{method:req.method,headers,signal:connection.signal,...(body.length?{body}: {})}),{OPENROUTER_API_KEY:oracleSetting('OPENROUTER_API_KEY'),LLM_MODEL:oracleSetting('LLM_MODEL'),BUCKET:bucket,
+      readEventPlan:(account,event)=>readEventPlan(path.join(root,'private/event-plans'),data,account,event)});
+    res.writeHead(response.status,{...Object.fromEntries(response.headers),'Set-Cookie':sessionCookie});
+    if(response.headers.get('Content-Type')?.startsWith('application/x-ndjson'))res.flushHeaders();
+    if(response.body)await pipeline(Readable.fromWeb(response.body),res).catch(()=>res.destroy());
+    else res.end();
   }catch(error){const allowed=['Enter a valid API key.','Unknown account.','Enter the account userId and hash.','Unknown connection type.','Windows credential protection unavailable.','Could not protect local credentials.','Local game credential storage currently requires Windows protection.'];send(res,400,{error:allowed.includes(error.message)?error.message:'Local request failed. Check the entered values.'});}
 }
 http.createServer(handleRequest).listen(port,'127.0.0.1',()=>{

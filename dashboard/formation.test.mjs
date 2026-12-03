@@ -12,7 +12,6 @@ import {makeFormationVersion,saveFormationVersion,saveFormationBenchmark} from '
 
 import {teamView,currentFormations,benchmark} from './dist/domain.mjs';
 
-import {buildOracleContext} from './dist/oracle-context.mjs';
 
 fs.mkdirSync(fileURLToPath(new URL('../private/',import.meta.url)),{recursive:true});
 
@@ -22,7 +21,7 @@ const project={accounts:[{id:'steam',label:'Steam'},{id:'epic',label:'Epic'}],ch
 
 const request={account_id:'steam',base_instance_id:'v1',expected_latest_version:1,champions:['Artemis','Jang Sao','Krond'],dps:'Artemis',change_note:'Two swaps'};
 
-test('Saving v2 preserves v1 and its benchmark, and Oracle resolves the selected version',()=>{
+test('Saving v2 preserves v1 and its benchmark, and resolves the selected version',()=>{
 
   const p=structuredClone(project),saved=makeFormationVersion(p,request);p.formation_instances.push(saved);
 
@@ -30,11 +29,10 @@ test('Saving v2 preserves v1 and its benchmark, and Oracle resolves the selected
 
   const latest=teamView(p,'steam','The Art');assert.deepEqual(latest.cards.map(c=>c.name),request.champions);assert.deepEqual(latest.tests,[]);
 
+  assert.equal(currentFormations(p,'steam').length,1);
   assert.equal(teamView(p,'steam','The Art',{},'v1').tests.length,1);assert.equal(teamView(p,'epic','The Art',{},saved.id).instance,undefined);
 
-  assert.equal(currentFormations(p,'steam').length,1);assert.deepEqual(buildOracleContext(p,'steam','The Art').test_reports,[]);
 
-  assert.equal(buildOracleContext(p,'steam','The Art',{},[],false,'v1').test_reports.length,1);
 
 });
 

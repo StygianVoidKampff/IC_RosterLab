@@ -1,14 +1,46 @@
 // Owner-private Site only. Sites supplies trusted identity headers at its edge.
-import {buildOracleContext,validateEvent,ORACLE_INSTRUCTIONS} from '../dist/oracle-context.mjs';
-import {compileOracleRequest,usageSummary,topicFor} from '../dist/oracle-budget.mjs';
-import {localOracleAnswer} from '../dist/oracle-facts.mjs';
-import {loadEventReference,eventResearchRequest,responseSources,responseText} from './event-research.mjs';
+import {validateEvent} from '../dist/oracle-context.mjs';
+import {openOracleStream} from './oracle-agent.mjs';
 import {FEATURE_STATE} from '../dist/feature-state.mjs';
 
 const headers={'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
-const MODELS=[{id:'gpt-6-luna',label:'GPT-6 Luna'}];
+function oracleError(error){
+  if(error.constructor.name==='APIConnectionTimeoutError'||
+     [error.name,error.cause?.name].some(name=>name==='AbortError'||name==='TimeoutError'))
+    return ['OpenRouter took too long to answer. Try again or choose a faster model.',504];
+  if(error.status===429)return ['OpenRouter is rate limiting requests. Try again shortly.',429];
+  if(error.status===401||error.status===403)return ['OpenRouter rejected the configured key or model.',502];
+  if(error.status===402)return ['OpenRouter requires credits for the configured model.',402];
+  return ['OpenRouter could not complete the response. Try again.',502];
+}
+function oracleResponse(stream,onAnswer){
+  const iterator=stream[Symbol.asyncIterator](),encoder=new TextEncoder();
+  let answer='',incomplete=false;
+  const send=(controller,value)=>controller.enqueue(encoder.encode(JSON.stringify(value)+'\n'));
+  return new ReadableStream({
+    async pull(controller){
+      try{
+        while(true){
+          const {done,value}=await iterator.next();
+          if(done){
+            if(answer.trim())onAnswer(answer);
+            send(controller,answer.trim()?{done:true,incomplete}:{error:'OpenRouter returned an empty answer.'});
+            controller.close();return;
+          }
+          const choice=value.choices?.[0];
+          if(choice?.finish_reason==='error')throw Error('Provider stream failed');
+          if(choice?.finish_reason==='length')incomplete=true;
+          if(choice?.delta?.content){
+            answer+=choice.delta.content;send(controller,{text:choice.delta.content});return;
+          }
+        }
+      }catch(error){send(controller,{error:oracleError(error)[0]});controller.close();}
+    },
+    cancel(){return iterator.return?.();}
+  });
+}
 function key(user,account){return `event-journal/${encodeURIComponent(user)}/${account}/records.json`;}
 async function body(request,max=32000){
   if(Number(request.headers.get('content-length'))>max)throw fail('Request too large',413);
@@ -24,8 +56,8 @@ async function loadJournal(bucket,user,account){
   return record?{events:await record.json(),etag:record.etag}:{events:[],etag:null};
 }
 function accountFor(data,id){const a=data.accounts.find(a=>a.id===id);if(!a)throw fail('Account unavailable',404);return a;}
-export function createWorker(assets,data,fetchApi=fetch,fetchPublic=fetch,featureState=FEATURE_STATE){
-  const replyCache=new Map();
+export function createWorker(assets,data,fetchApi=fetch,featureState=FEATURE_STATE){
+  const histories=new Map();
   return {async fetch(request,env={}){
     const url=new URL(request.url),path=url.pathname;
     if(path.startsWith('/api/')){
@@ -35,7 +67,12 @@ export function createWorker(assets,data,fetchApi=fetch,fetchPublic=fetch,featur
         if(request.method==='POST'&&request.headers.get('origin')!==url.origin)throw fail('Origin not allowed',403);
         if(path==='/api/oracle/chat'&&featureState.oraclePaused)throw fail('DM Oracle is paused. No model API request was made.',423);
         if(path==='/api/events'&&featureState.eventJournalPaused)throw fail('The event journal is paused. Saved records are preserved.',423);
-        if(path==='/api/oracle/config'&&request.method==='GET')return json({configured:!!env.OPENAI_API_KEY,models:[{id:'google_web',label:'Google / Gemini website · no API'},...MODELS.map(m=>({...m,label:m.label+' · paid API'}))],default_model:'google_web',storage:!!env.BUCKET,access:'owner_private',billing:'Google/Gemini handoff uses no API. Paid models require explicit selection for each session.'});
+        if(path==='/api/oracle/history'&&request.method==='GET'){
+          return json({messages:histories.get(user)??[]});
+        }
+        if(path==='/api/oracle/config'&&request.method==='GET'){
+          return json({configured:!!env.OPENROUTER_API_KEY,model:env.LLM_MODEL?.trim()||'openrouter/free'});
+        }
         if(path==='/api/events'&&request.method==='GET'){
           const account=accountFor(data,url.searchParams.get('account_id'));
           const {events}=await loadJournal(env.BUCKET,user,account.id);return json({events});
@@ -59,65 +96,17 @@ export function createWorker(assets,data,fetchApi=fetch,fetchPublic=fetch,featur
         if(path==='/api/oracle/chat'&&request.method==='POST'){
           const input=await body(request);accountFor(data,input.account_id);
           if(typeof input.message!=='string'||!input.message.trim()||input.message.length>4000)throw fail('Ask a question under 4,000 characters');
-          const model=MODELS.find(m=>m.id===input.model);if(!model)throw fail('Choose an available model');
-          const lookup=localOracleAnswer(data,input);
-          if(lookup)return json({text:lookup,source_type:'roster_lookup',model:null,usage:{input_tokens:0,output_tokens:0,cached_input_tokens:0,cache_write_tokens:0,estimated_usd:0,estimate_only:true}});
-          if(input.paid_api_opt_in!==true)throw fail('Paid Oracle calls are off by default. Use Google/Gemini or explicitly select a paid API model.',403);
-          if(!env.OPENAI_API_KEY)throw fail('The Oracle API key has not been configured on this Site yet.',503);
-          const journal=await loadJournal(env.BUCKET,user,input.account_id);
-          if(!Array.isArray(input.history))input.history=[];
-          input.team=String(input.team??'').slice(0,120);
-          const selectedEvent=journal.events.find(e=>e.id===input.event_id)??journal.events.find(e=>input.message.toLowerCase().includes(e.name.toLowerCase()))??journal.events.at(-1);
-          const eventTopic=topicFor(input.message+' '+input.history.filter(m=>m?.role==='user').map(m=>String(m.text).slice(0,1600)).slice(-2).join(' '))==='event';
-          delete input.research_notes;delete input.research_sources;delete input.research_checked_at;delete input.event_reference;
-          const doEventResearch=eventTopic&&input.spoilers===true&&selectedEvent&&(!selectedEvent.contains_spoilers||input.spoilers===true);
-          let freshResearchUsage=null,freshSearchCalls=0;
-          if(doEventResearch){
-            input.event_reference=await loadEventReference(env.BUCKET,selectedEvent.name,data.champions,fetchPublic);
-            if(!input.event_reference.options.length)throw fail('The event roster could not be discovered. No model request was made; retry the event sources or use a saved-roster comparison with spoilers off.',503);
-            input.research=true;
-          }
-          let researchKey=null,reusedResearch=null;
-          if(doEventResearch){
-            const snapshot=data.snapshots.filter(s=>s.account_id===input.account_id).sort((a,b)=>a.provenance.imported_at.localeCompare(b.provenance.imported_at)).at(-1);
-            const signature=JSON.stringify({version:3,event:selectedEvent.id,reference:input.event_reference?.options??null,model:model.id,revision:selectedEvent.revision,snapshot:snapshot?.id,spoilers:input.spoilers===true,day:new Date().toISOString().slice(0,10)});
-            const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature));
-            researchKey=`oracle-research/${encodeURIComponent(user)}/${input.account_id}/${Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')}.json`;
-            const stored=await env.BUCKET.get(researchKey);
-            if(stored&&!/research again|search again|refresh (?:the )?sources|recheck (?:the )?sources/i.test(input.message)){
-              const notes=await stored.json();
-              if(Date.now()-notes.saved_at<86400000){reusedResearch=notes;input.research=false;input.research_notes=notes.text;input.research_sources=notes.sources;input.research_checked_at=new Date(notes.saved_at).toISOString();}
-            }
-          }
-          if(doEventResearch&&!reusedResearch){
-            const researchResponse=await fetchApi('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${env.OPENAI_API_KEY}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(55000),redirect:'error',body:JSON.stringify(eventResearchRequest(input.event_reference,model.id))});
-            const research=await researchResponse.json().catch(()=>null),notes=responseText(research),links=responseSources(research);
-            if(!researchResponse.ok||!notes||research.status!=='completed')return json({error:'Event mechanics research did not complete. No recommendation was generated or automatically retried.',usage:usageSummary(research?.usage)},502);
-            freshResearchUsage=usageSummary(research.usage);freshSearchCalls=(research.output??[]).filter(i=>i.type==='web_search_call').length;
-            input.research=false;input.research_notes=notes;input.research_sources=links;input.research_checked_at=new Date().toISOString();
-            if(researchKey&&links.length)await env.BUCKET.put(researchKey,JSON.stringify({saved_at:Date.now(),text:notes,sources:links})).catch(()=>{});
-          }
-          const previews=[];
-          const compiled=compileOracleRequest(data,input,journal.events,previews);
-          if(compiled.serialized_bytes>60000)throw fail('This question needs too much context. Name a smaller set of champions or one event.',413);
-          // Cache only exact equivalent prompts, with user/account isolation and a short lifetime.
-          const hashBytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(compiled.payload)));
-          const digest=Array.from(new Uint8Array(hashBytes),b=>b.toString(16).padStart(2,'0')).join('');
-          const cacheKey=`oracle-replies/${encodeURIComponent(user)}/${input.account_id}/${digest}.json`;
-          const cached=replyCache.get(cacheKey);
-          if(cached&&Date.now()-cached.saved_at<600000)return json({...cached.answer,reused:true,usage:{input_tokens:0,output_tokens:0,cached_input_tokens:0,cache_write_tokens:0,estimated_usd:0,estimate_only:true}});
-          replyCache.delete(cacheKey);
-          const response=await fetchApi('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${env.OPENAI_API_KEY}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(55000),redirect:'error',body:JSON.stringify(compiled.payload)});
-          const result=await response.json().catch(()=>null);
-          if(!response.ok){const code=result?.error?.code;if(code==='credit_balance_exhausted'||code==='insufficient_quota')return json({error:'The API project has no credits remaining. Add or claim API credits before asking again.',code:'credits_required'},402);if(response.status===429)return json({error:'The Oracle is temporarily rate limited. Please try again later.',code:'rate_limited'},429);throw fail('The model request could not be completed. Check the Site API configuration.',502);}
-          const text=(result?.output??[]).flatMap(x=>x.type==='message'?(x.content??[]).filter(c=>c.type==='output_text').map(c=>c.text):[]).join('\n');
-          if(!text)throw fail('The model did not produce an answer within this limit. Try a shorter question.',502);
-          const citations=(result.output??[]).flatMap(item=>item.type==='message'?(item.content??[]).flatMap(c=>(c.annotations??[]).filter(a=>a.type==='url_citation').map(a=>({title:a.title??a.url,url:a.url}))):item.type==='web_search_call'?(item.action?.sources??[]).map(s=>({title:s.title??s.url,url:s.url})):[]).filter(c=>typeof c.url==='string'&&/^https?:\/\//.test(c.url));
-          const comparisonUsage=usageSummary(result.usage);
-          const combinedUsage=freshResearchUsage&&comparisonUsage?{...comparisonUsage,...Object.fromEntries(['input_tokens','output_tokens','cached_input_tokens','cache_write_tokens','estimated_usd'].map(k=>[k,freshResearchUsage[k]+comparisonUsage[k]]))}:comparisonUsage;
-          const answer={text,sources:[...new Map([...citations,...(input.research_sources??[]),...(input.event_reference?.sources??[]).map(url=>({url,title:'Event source'}))].map(c=>[c.url,c])).values()].slice(0,16),event_options:input.event_reference?.options.map(o=>o.name),research_reused:!!reusedResearch,research_checked_at:input.research_checked_at,search_calls:freshSearchCalls+(result.output??[]).filter(i=>i.type==='web_search_call').length,model:model.id,incomplete:result.status!=='completed',usage:combinedUsage,usage_stages:freshResearchUsage?{research:freshResearchUsage,comparison:comparisonUsage}:null,answer_mode:compiled.mode,context_bytes:compiled.serialized_bytes,baseline_bytes:compiled.baseline_bytes,source_labels:['Account data powered by Byteglow',...(input.spoilers?['Emmotes previews · spoilers · subject to change']:[])]};
-          if(!answer.incomplete){replyCache.set(cacheKey,{saved_at:Date.now(),answer});if(replyCache.size>50)replyCache.delete(replyCache.keys().next().value);}
-          return json(answer);
+          if(!env.OPENROUTER_API_KEY)throw fail('Configure OPENROUTER_API_KEY to use DM Oracle.',503);
+          const signal=AbortSignal.any([request.signal,AbortSignal.timeout(90000)]);
+          try{
+            const history=histories.get(user)??[];
+            const stream=await openOracleStream({data,input,env,fetchApi,signal,history});
+            const remember=text=>{
+              const messages=histories.get(user)??[];
+              histories.set(user,[...messages,{role:'user',text:input.message.trim()},{role:'assistant',text}].slice(-120));
+            };
+            return new Response(oracleResponse(stream,remember),{headers:{...headers,'Content-Type':'application/x-ndjson; charset=utf-8'}});
+          }catch(error){throw fail(...oracleError(error));}
         }
         return json({error:'Not found'},404);
       }catch(error){return json({error:error.status?error.message:'The Oracle service is temporarily unavailable.'},error.status??503);}

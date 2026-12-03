@@ -2,6 +2,7 @@ import {getSpoilersPreference} from './feature-state.mjs';
 import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference} from './formation-workspace.mjs';
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
+import {findEventChampion} from './variant-rules.mjs';
 import {TEAM_ORDER,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
 
 import {mountOracle} from './oracle-ui.mjs';
@@ -13,7 +14,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 
 
 
-const state={account:null,team:'The Art',mode:'lab',alternates:false,choices:{},versions:{}};
+const state={account:null,team:'The Art',mode:'lab',alternates:false,choices:{},versions:{},eventChampions:{}};
 
 let data;
 
@@ -42,10 +43,23 @@ function tabs(){
   if(latestSnapshot(data,state.account)&&!scoped(data,'formation_instances',state.account).length){
     const rosterTab=el('button','','Roster');rosterTab.id='tab-account-roster';rosterTab.setAttribute('role','tab');rosterTab.setAttribute('aria-selected','true');rosterTab.setAttribute('aria-controls','main');nav.append(rosterTab);$('#main').setAttribute('aria-labelledby',rosterTab.id);return;
   }
+  const selectedEventName=state.eventChampions[state.account];
+  const selectedEventChampion=selectedEventName?findEventChampion(data.champions,selectedEventName):null;
   TEAM_ORDER.forEach(name=>{
 
     const button=el('button','',name);button.id='tab-'+TEAM_ORDER.indexOf(name);button.setAttribute('role','tab');button.setAttribute('aria-selected',String(state.team===name));button.setAttribute('aria-controls','main');button.tabIndex=state.team===name?0:-1;
 
+    button.dataset.team=name;
+    if(selectedEventName){
+      const family=`${state.account}/${name}`,versionId=state.versions[family]??formationVersions(data,state.account,name)[0]?.id??null;
+      const view=teamView(data,state.account,name,state.choices[`${family}/${versionId}`]??{},versionId);
+      const included=view.cards.some(card=>selectedEventChampion?card.identity?.id===selectedEventChampion.id:card.name===selectedEventName);
+      if(included){
+        const check=el('span','squad-champion-check','\u2713');check.setAttribute('aria-hidden','true');button.append(check);
+        const description=`${selectedEventName} is in this lineup (v${view.instance.version??1}).`;
+        button.title=description;button.setAttribute('aria-description',description);
+      }
+    }
     button.addEventListener('click',()=>selectTeam(name));
 
     button.addEventListener('keydown',event=>{let index=TEAM_ORDER.indexOf(name);if(event.key==='ArrowRight')index=(index+1)%TEAM_ORDER.length;else if(event.key==='ArrowLeft')index=(index+TEAM_ORDER.length-1)%TEAM_ORDER.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=TEAM_ORDER.length-1;else return;event.preventDefault();selectTeam(TEAM_ORDER[index]);});nav.append(button);
@@ -84,7 +98,7 @@ function render(){
   $('#champion-reference').hidden=state.mode!=='champions';
   $('#event-plan').hidden=state.mode!=='event-plan';
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.labMode===state.mode)));
-  renderEventPlan($('#event-context'),{data,accountId:state.account,workspaceContainer:$('#event-plan'),active:state.mode==='event-plan',generalRequest:state.generalEligibilityRequest,onInspectChampion:champion=>{state.championRequest={name:champion.name,revision:(state.championRequest?.revision??0)+1};if(state.mode==='champions')render();if(state.mode==='lab')document.dispatchEvent(new CustomEvent('roster:show-variant-targets'));},onOpenEvents:()=>{state.mode='event-plan';render();}});
+  renderEventPlan($('#event-context'),{data,accountId:state.account,workspaceContainer:$('#event-plan'),active:state.mode==='event-plan',generalRequest:state.generalEligibilityRequest,onInspectChampion:champion=>{state.eventChampions[state.account]=champion.name;state.championRequest={name:champion.name,revision:(state.championRequest?.revision??0)+1};if(state.mode==='champions')render();if(state.mode==='lab'){tabs();document.dispatchEvent(new CustomEvent('roster:show-variant-targets'));}},onOpenEvents:()=>{state.mode='event-plan';render();}});
   if(state.mode==='event-plan')return;
   if(state.mode==='champions'){
     renderChampionReference($('#champion-reference'),{data,accountId:state.account,championRequest:state.championRequest});
@@ -226,6 +240,8 @@ function mountVariantTargets(){
   };
 }
 
+let oracleEvent=null;
+document.addEventListener('roster:event-selected',event=>{oracleEvent=event.detail;});
 mountEventPlanner(mountVariantTargets());
 const themeSelect=$('#theme');
 
@@ -273,7 +289,7 @@ try{
     if(event.defaultPrevented||state.mode!=='lab'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
-    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.textContent).filter(name=>TEAM_ORDER.includes(name));
+    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.dataset.team??button.textContent).filter(name=>TEAM_ORDER.includes(name));
     if(teams.length<2)return;
     event.preventDefault();
     const index=teams.indexOf(state.team),step=event.key==='ArrowRight'?1:-1;
@@ -308,7 +324,9 @@ try{
     finally{rosterRefresh.disabled=false;rosterRefresh.classList.remove('syncing');rosterRefresh.removeAttribute('aria-busy');$('#account').disabled=false;}
   });
 
-  mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId()})});
+  mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId(),event_id:oracleEvent?.eventId??$('#planner-event').value,
+    event_edition:document.querySelector('[aria-label="Event to plan"]')?.value,
+    event_name:document.querySelector('.event-plan-frame-heading')?.textContent})});
   let lastRosterNotice=null;
   async function refreshSyncedRoster(force=false){
     if(location.protocol==='file:')return;

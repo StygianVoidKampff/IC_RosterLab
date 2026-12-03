@@ -1,82 +1,246 @@
-import {AIDS,EVENT_FIELDS,championComparison} from './oracle-context.mjs';
-import {renderMarkdown,safeMarkdownLink} from './markdown-view.mjs';
-import {googleHandoffPrompt,googleQuestionUrl} from './google-handoff.mjs';
-import {FEATURE_STATE} from './feature-state.mjs';
+import {championComparison} from './oracle-context.mjs';
+import {renderMarkdown} from './markdown-view.mjs';
+import {FEATURE_STATE,getSpoilersPreference} from './feature-state.mjs';
 
 export function mountOracle({data,getSelection}){
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
-  if(FEATURE_STATE.oraclePaused&&FEATURE_STATE.eventJournalPaused){
-    const main=document.querySelector('#main'),tools=make('details','paused-tools');
-    tools.append(make('summary','','DM Oracle and Event Journal · paused'));
-    const oracle=make('details','oracle-panel'),journal=make('details','journal-panel');oracle.id='oracle-panel';oracle.setAttribute('aria-label','Dungeon Master Oracle');
-    oracle.append(make('summary','oracle-header','✧ DM Oracle · paused'),make('p','notice','Paused. No searches or model API requests are made.'));
-    journal.append(make('summary','journal-heading','Event journal · paused'),make('p','notice','Paused. Your saved event records are preserved.'));
-    tools.append(oracle,journal);main.after(tools);return;
-  }
-  const panel=make('details','oracle-panel');panel.id='oracle-panel';panel.open=true;panel.setAttribute('aria-label','Dungeon Master Oracle');
-  const header=make('summary','oracle-header','✧ DM Oracle');panel.append(header);
-  const context=make('div','oracle-context');panel.append(context);
-  const chat=make('section','oracle-chat'),journal=make('section','event-journal');panel.append(chat);
-  const journalPanel=make('details','journal-panel');journalPanel.append(make('summary','journal-heading','Event journal'),journal);
-  const status=make('p','oracle-status','Checking Oracle connection…');chat.append(status);
-  const controls=make('div','oracle-controls');const modelLabel=make('label','','Model '),model=make('select');model.setAttribute('aria-label','Oracle model');modelLabel.append(model);const spoilerLabel=make('label','toggle');const spoilers=make('input');spoilers.type='checkbox';spoilers.setAttribute('aria-label','Include spoiler previews');spoilerLabel.append(spoilers,document.createTextNode('Use spoilers · research full event'));controls.append(modelLabel,spoilerLabel);chat.append(controls);
-  const answerLabel=make('label','','Answer '),answerMode=make('select');answerMode.setAttribute('aria-label','Answer detail');for(const [value,label] of [['concise','Concise · fewer tokens'],['detailed','Detailed comparison']]){const option=make('option','',label);option.value=value;answerMode.append(option);}answerLabel.append(answerMode);controls.append(answerLabel);
-  const researchLabel=make('label','toggle'),research=make('input');research.type='checkbox';research.setAttribute('aria-label','Research current sources');researchLabel.append(research,document.createTextNode('Research other questions · search fee'));controls.append(researchLabel);answerMode.addEventListener('change',()=>{research.checked=answerMode.value==='detailed';});
-  const links=make('p','oracle-sources');links.hidden=true;links.append(document.createTextNode('SPOILERS · '));for(const [label,url] of [['Event preview','https://emmotes.github.io/ic_spoilers/'],['Event roster','https://emmotes.github.io/ic_spoilers/event_roster.html']]){const a=make('a','',label);a.href=url;a.target='_blank';a.rel='noreferrer';links.append(a,document.createTextNode(' · '));}links.append(document.createTextNode('Spoiler sources will be included in the prepared Google/Gemini prompt. Rewards may be from prior events.'));chat.append(links);
-  spoilers.addEventListener('change',()=>links.hidden=!spoilers.checked);
-  const aids=make('div','oracle-aids');chat.append(aids);
-  const messages=make('div','oracle-messages');messages.setAttribute('role','log');messages.setAttribute('aria-label','Oracle conversation');messages.setAttribute('aria-live','polite');chat.append(messages);
-  const form=make('form','oracle-composer'),question=make('textarea');question.rows=3;question.maxLength=4000;question.placeholder='Ask about your teams, upgrades or next event…';question.setAttribute('aria-label','Question for DM Oracle');const send=make('button','','Ask Oracle');send.type='submit';form.append(question,send);chat.append(form);
-  const privacy=make('p','oracle-footnote','Google/Gemini: prepare a prompt, copy it, then paste into the website. Includes every champion for this account. No API call is made. Nothing is sent until you choose to search or paste.');chat.append(privacy);
-  panel.append(make('p','oracle-footnote','Account data powered by Byteglow. Google/Gemini results open on their website; answers are not embedded here.'));
-  const main=document.querySelector('#main'),layout=make('div','lab-layout');main.before(layout);layout.append(journalPanel,panel,main);
-  const conversations=new Map(),eventCache=new Map();let scope='',controller=null,generation=0,config=null,currentEvent=null,events=[],dirty=false;
-  const key=()=>`${getSelection().account}/${getSelection().team}/${getSelection().formation_instance_id??''}`;
+  const panel=make('aside','oracle-dock');panel.id='oracle-panel';panel.hidden=true;
+  const journalPanel=make('details','journal-panel'),journal=make('section','event-journal');
+  journalPanel.append(make('summary','journal-heading',FEATURE_STATE.eventJournalPaused?'Event journal · paused':'Event journal'),journal);
+  document.querySelector('#main').after(journalPanel);
+
+  const context=make('p','oracle-context'), status=make('p','oracle-status');
+  status.setAttribute('role','status');
+  const settings=document.querySelector('#connections-link');
+  const setup=make('a','oracle-setup','Configure OpenRouter');
+  if(settings)setup.href=settings.href;
+  setup.hidden=true;
+  const messages=make('div','oracle-messages');
+  messages.setAttribute('aria-label','Conversation');
+  messages.setAttribute('role','region');messages.tabIndex=0;
+  const form=make('form','oracle-composer'),question=make('textarea'),send=make('button','oracle-send','Send');
+  question.rows=2;question.maxLength=4000;question.required=true;
+  status.id='oracle-status';
+  question.setAttribute('aria-describedby',status.id);
+  question.placeholder='Ask a question';
+  question.title='Enter to send, Shift+Enter for a new line';
+  question.setAttribute('aria-label','Question for DM Oracle');
+  send.type='submit';send.disabled=true;const actions=make('div','oracle-composer-actions');
+  actions.append(status,setup,send);
+  form.append(question,actions);
+  let history=[],historyVersion=0,controller=null,configured=false,currentEvent=null,events=[],dirty=false,helper;
   const account=()=>getSelection().account;
-  function showChat(){panel.open=true;}
-  journalPanel.addEventListener('toggle',()=>{if(journalPanel.open)loadEvents();});
-  function appendSources(row,message){if(message.event_options?.length)row.append(make('p','oracle-footnote',`Event comparison pool (${message.event_options.length}): ${message.event_options.join(', ')}`));if(message.usage_stages)row.append(make('p','oracle-footnote',`Research: ${message.usage_stages.research.input_tokens.toLocaleString()} input / ${message.usage_stages.research.output_tokens.toLocaleString()} output; account comparison: ${message.usage_stages.comparison.input_tokens.toLocaleString()} input / ${message.usage_stages.comparison.output_tokens.toLocaleString()} output.`));if(message.research_reused)row.append(make('p','oracle-footnote',`Previous research reused; no new web search. Checked: ${message.research_checked_at??'earlier'}`));if(!message.reused&&message.search_calls)row.append(make('p','oracle-footnote',`Web research: ${message.search_calls} search call. Search fees are additional to the model-token estimate.`));if(message.sources?.length){const section=make('div','oracle-answer-sources');section.append(make('span','','Sources: '));for(const source of message.sources){const href=safeMarkdownLink(source.url);if(!href)continue;const link=make('a','',source.title??href);link.href=href;link.target='_blank';link.rel='noopener noreferrer';section.append(link,document.createTextNode(' · '));}row.append(section);}}
-  function paintMessages(){messages.replaceChildren();const rows=conversations.get(key())??[];if(!rows.length)messages.append(make('p','oracle-welcome','Prepare a question for Google/Gemini with your full roster, saved teams and account observations. No API calls.'));
-    for(const m of rows){const row=make('div','oracle-message '+m.role);row.append(make('span','speaker',m.role==='user'?'You':m.role==='error'?'Connection':m.source_type==='google_web'?'Google / Gemini · pasted answer':m.source_type==='roster_lookup'?'Roster lookup':'DM Oracle'),(m.role==='assistant'?renderMarkdown(m.text):make('p','',m.text)));if(m.incomplete)row.append(make('p','oracle-footnote','Answer reached the token limit. Choose Detailed for a larger comparison; no automatic retry was made.'));if(m.usage){const u=m.usage;row.append(make('p','oracle-footnote',m.source_type==='roster_lookup'?'Computed from your roster · no API request':m.reused?'Reused recent identical answer · no new API request':`${u.input_tokens.toLocaleString()} input · ${u.output_tokens.toLocaleString()} output · ${u.cached_input_tokens.toLocaleString()} cache read · ${(u.cache_write_tokens??0).toLocaleString()} cache written · est. $${u.estimated_usd.toFixed(6)}`));}appendSources(row,m);messages.append(row);}messages.scrollTop=messages.scrollHeight;}
-  function refreshContext(){
-    const selection=getSelection(),next=key();const a=data.accounts.find(a=>a.id===selection.account);const version=data.formation_instances.find(f=>f.id===selection.formation_instance_id)?.version??1;context.textContent=`${a?.label??'Account'} · ${selection.team} v${version}`;
-    if(scope!==next){scope=next;generation++;controller?.abort();send.disabled=false;question.value='';paintMessages();if(!journal.hidden)loadEvents();}
+
+  async function request(url,options){
+    const response=await fetch(url,options);
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||!result)throw Error(result?.error??'The service could not be reached.');
+    return result;
   }
-  document.addEventListener('roster:context',refreshContext);
-  for(const aid of AIDS){const shortcut=make('button','',aid.label);shortcut.addEventListener('click',()=>{showChat();question.value=aid.prompt;question.focus();});aids.append(shortcut);}
-  async function request(url,options={}){const r=await fetch(url,options);const result=await r.json().catch(()=>({error:'The service could not be reached.'}));if(!r.ok)throw Error(result.error??'The request failed.');return result;}
-  function providerChanged(){const web=model.value==='google_web';send.textContent=web?'Prepare Google/Gemini prompt':'Ask Oracle · paid API';status.textContent=web?'Google / Gemini website · no API charges':'Paid OpenAI API selected · requests use your API credits';answerLabel.hidden=researchLabel.hidden=web;}
-  model.addEventListener('change',providerChanged);
-  async function configure(){try{config=await request('/api/oracle/config');model.replaceChildren();for(const m of config.models){const o=make('option','',m.label);o.value=m.id;model.append(o);}model.value=config.default_model??'google_web';providerChanged();}catch{const option=make('option','','Google / Gemini website · no API');option.value='google_web';model.replaceChildren(option);providerChanged();}}
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();const text=question.value.trim();if(!text||send.disabled)return;const selection=structuredClone(getSelection());
-    if(model.value==='google_web'){
-      const draftEvent=inputs.name.value.trim()?{...readDraft(),account_id:selection.account}:currentEvent;
-      const prompt=googleHandoffPrompt(data,selection,text,draftEvent,spoilers.checked);
-      const box=make('section','google-handoff');box.append(make('h2','','Ready for Google/Gemini'),make('p','notice','Copy this prompt and paste it into Gemini or Google AI Mode. The full roster stays out of search URLs. No API request was made.'));
-      const actions=make('div','oracle-aids'),copy=make('button','','Copy full prompt'),aiMode=make('a','','Copy prompt & open Google AI Mode'),gemini=make('a','','Open Gemini'),google=make('a','','Search question on Google');copy.type='button';
-      const preview=make('textarea');preview.value=prompt;preview.readOnly=true;preview.rows=12;preview.setAttribute('aria-label','Prepared Google/Gemini prompt');
-      copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(prompt);copy.textContent='Copied';}catch{preview.focus();preview.select();copy.textContent='Select and copy the prompt';}});
-      aiMode.href='https://www.google.com/aimode';aiMode.addEventListener('click',()=>{navigator.clipboard.writeText(prompt).catch(()=>{copy.textContent='Copy the prompt before pasting into Google';});});gemini.href='https://gemini.google.com/app';google.href=googleQuestionUrl(text);for(const link of [aiMode,gemini,google]){link.target='_blank';link.rel='noopener noreferrer';}
-      actions.append(aiMode,copy,gemini,google);box.append(actions,preview,make('p','oracle-footnote',`${prompt.length.toLocaleString()} characters · selected account only · no API tokens used. Paste into Google and continue follow-up questions there.`));
-      const returned=make('details','google-return');returned.append(make('summary','','Bring a Google answer back to this chat'));
-      const answer=make('textarea');answer.rows=5;answer.placeholder='Paste the AI Overview or Gemini response here';answer.setAttribute('aria-label','Google/Gemini answer');const keep=make('button','','Show answer here');keep.type='button';
-      keep.addEventListener('click',()=>{const reply=answer.value.trim();if(!reply)return;const rows=conversations.get(key())??[];rows.push({role:'user',text},{role:'assistant',text:reply,source_type:'google_web'});conversations.set(key(),rows);paintMessages();});returned.append(make('p','notice','Google answers cannot be retrieved automatically by this website. Paste a response to render it here; it stays in this tab.'),answer,keep);box.append(returned);
-      const old=messages.querySelector('.google-handoff');old?.remove();messages.append(box);return;
+  function followLatest(){
+    return messages.scrollHeight-messages.scrollTop-messages.clientHeight<36;
+  }
+  function paintMessages(pending,follow=true){
+    const rows=[...history];
+    if(pending)rows.push({role:'user',text:pending});
+    messages.replaceChildren(...rows.map(({role,text})=>{
+      const row=make('div','oracle-message '+role);
+      row.append(make('span','speaker',role==='assistant'?'DM Oracle':'You'),
+        role==='assistant'?renderMarkdown(text):make('p','',text));
+      return row;
+    }));
+
+    if(follow)messages.scrollTop=messages.scrollHeight;
+  }
+  function refreshContext(){
+    const selection=getSelection();
+    context.textContent=[data.accounts.find(a=>a.id===selection.account)?.label,selection.team,
+      selection.event_name==='Event plan'?null:selection.event_name].filter(Boolean).join(' · ');
+
+  }
+  let checkingConnection=false;
+  async function connect(){
+    if(configured||checkingConnection)return;
+    checkingConnection=true;
+    setup.hidden=true;
+    status.textContent='Checking OpenRouter connection…';
+    try{
+      const result=await request('/api/oracle/config');
+      configured=result.configured;
+      status.textContent=configured?'':'An OpenRouter API key is required to send questions.';
+      setup.hidden=configured||!settings||settings.hidden;
+      if(!configured&&setup.hidden)status.textContent+=' Set OPENROUTER_API_KEY on the server.';
+      send.disabled=!configured||!!controller;
+    }catch(error){status.textContent=error.message;}
+    finally{checkingConnection=false;}
+  }
+  function setView(view){
+    panel.hidden=view==='closed';
+    panel.dataset.view=view;
+    document.body.classList.toggle('oracle-docked',view==='open');
+    const launch=document.querySelector('.oracle-launch');
+    launch?.setAttribute('aria-expanded',String(view==='open'));
+    if(launch)launch.hidden=view!=='closed';
+    const chat=panel.querySelector('.oracle-chat');
+    if(chat)chat.hidden=view!=='open';
+    const minimize=panel.querySelector('.oracle-minimize');
+    if(minimize){
+      minimize.textContent=view==='open'?'Minimize':'Expand';
+      minimize.setAttribute('aria-expanded',String(view==='open'));
     }
-    const requestKey=key(),token=++generation;
-    const rows=conversations.get(requestKey)??[],history=rows.filter(r=>r.role==='user'||r.role==='assistant').slice(-8);rows.push({role:'user',text});conversations.set(requestKey,rows);question.value='';paintMessages();send.disabled=true;controller=new AbortController();
-    try{const result=await request('/api/oracle/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({account_id:selection.account,team:selection.team,choices:selection.choices,formation_instance_id:selection.formation_instance_id,model:model.value,paid_api_opt_in:true,message:text,history,spoilers:spoilers.checked,event_id:currentEvent?.account_id===selection.account?currentEvent.id:null,answer_mode:answerMode.value,research:research.checked})});if(token===generation&&key()===requestKey){rows.push({role:'assistant',text:result.text,usage:result.usage,reused:result.reused,incomplete:result.incomplete,source_type:result.source_type,sources:result.sources,event_options:result.event_options,usage_stages:result.usage_stages,search_calls:result.search_calls,research_reused:result.research_reused,research_checked_at:result.research_checked_at});paintMessages();}}
-    catch(error){if(error.name!=='AbortError'&&token===generation&&key()===requestKey){rows.push({role:'error',text:error.message});paintMessages();}}
-    finally{if(token===generation)send.disabled=false;}
+  }
+  async function syncHistory(){
+    if(controller)return;
+    const version=historyVersion;
+    try{
+      const {messages}=await request('/api/oracle/history');
+      if(!controller&&historyVersion===version&&Array.isArray(messages)){history=messages;paintMessages();}
+    }catch{/* A current reply can still be displayed if history is temporarily unavailable. */}
+  }
+  function openOracle(){
+    if(FEATURE_STATE.oraclePaused)return;
+    refreshContext();
+    setView('open');
+    question.focus({preventScroll:true});
+    void connect();
+    void syncHistory();
+  }
+  if(!FEATURE_STATE.oraclePaused){
+    const launch=make('button','oracle-launch');
+    launch.setAttribute('aria-label','Open DM Oracle');
+    launch.title='DM Oracle';
+    launch.type='button';
+    launch.setAttribute('aria-expanded','false');
+    launch.setAttribute('aria-controls',panel.id);
+    document.body.append(launch);
+    launch.addEventListener('click',openOracle);
+
+    const header=make('div','oracle-dock-bar'),controls=make('div','oracle-dock-buttons');
+    const minimize=make('button','oracle-minimize','Minimize'),close=make('button','','Close');
+    panel.setAttribute('aria-label','Oracle chat');
+    minimize.type=close.type='button';
+    minimize.addEventListener('click',()=>{
+      if(panel.dataset.view==='open'){setView('minimized');minimize.focus();}
+      else openOracle();
+    });
+    close.addEventListener('click',()=>{setView('closed');launch.focus();});
+    controls.append(minimize,close);header.append(context,controls);
+    const chat=make('section','oracle-chat'),shortcuts=make('div','oracle-shortcuts');
+    chat.id='oracle-chat';
+    minimize.setAttribute('aria-controls',chat.id);
+    shortcuts.setAttribute('aria-label','Oracle helpers');
+    for(const [mode,label,prompt] of [
+      ['event','Plan current event','Do my current event selections make sense? Which candidates could improve my saved squads, and who would they replace? Which give me the most coverage in strict eligibility variants? If nothing is marked, recommend picks and explain why.'],
+      ['legendary','Legendary Development','How should I spend my Scales of Tiamat? Prioritize specific champions and Legendary slots for my squads, with reasons.'],
+      ['blacksmithing','Blacksmithing','Where should I spend Blacksmithing contracts? Prioritize champions and item effects that will most improve my squads.']
+    ]){
+      const button=make('button','',label);
+      button.type='button';
+      button.title=mode==='legendary'?'Scales of Tiamat':label;
+      button.addEventListener('click',()=>{helper=mode;question.value=prompt;question.focus();});
+      shortcuts.append(button);
+    }
+    const footer=make('div','oracle-dock-compose'),composer=make('div','oracle-input-row');
+    composer.append(question,send);
+    actions.replaceChildren(status,setup);
+    form.replaceChildren(composer,actions);
+    footer.append(shortcuts,form);
+    chat.append(messages,footer);
+    panel.append(header,chat);
+    document.body.append(panel);
+    document.addEventListener('roster:context',refreshContext);
+    document.addEventListener('roster:event-selected',refreshContext);
+    question.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){
+        event.preventDefault();
+        if(!send.disabled)form.requestSubmit();
+      }
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const text=question.value.trim();
+      if(!text||!configured||controller)return;
+      const selection=getSelection(),mode=helper;
+      question.value='';helper=undefined;historyVersion++;
+      const pending=new AbortController();controller=pending;send.disabled=true;
+      status.textContent='Waiting for OpenRouter…';
+      paintMessages(text);
+      try{
+        let markings;
+        try{
+          const draft=JSON.parse(localStorage.getItem(`ic-roster-lab.event-plan/${selection.account}/${selection.event_edition}`));
+          if(draft?.decisions)markings=Object.fromEntries(Object.entries(draft.decisions).map(([key,decision])=>[key,decision?.marking]));
+        }catch{/* Saved event selections are available on the server. */}
+        const response=await fetch('/api/oracle/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+          signal:pending.signal,body:JSON.stringify({account_id:selection.account,team:selection.team,
+            formation_instance_id:selection.formation_instance_id,choices:selection.choices,message:text,
+            event_id:selection.event_id,pick_markings:markings,helper:mode,spoilers:getSpoilersPreference()})});
+        if(!response.ok){
+          const error=await response.json().catch(()=>null);
+          throw Error(error?.error??'Oracle could not start the response.');
+        }
+        if(!response.headers.get('content-type')?.includes('application/x-ndjson'))
+          throw Error('Restart the dashboard server to enable streaming.');
+        if(controller!==pending)return;
+        const reply=make('div','oracle-message assistant'),answer=make('p','oracle-answer'),reader=response.body.getReader();
+        reply.append(make('span','speaker','DM Oracle'),answer);
+        messages.append(reply);
+        const decoder=new TextDecoder();
+        let buffer='',result='',complete=false,incomplete=false;
+        while(!complete){
+          const chunk=await reader.read();
+          if(chunk.done)break;
+          buffer+=decoder.decode(chunk.value,{stream:true});
+          let newline;
+          while((newline=buffer.indexOf('\n'))>=0){
+            const update=JSON.parse(buffer.slice(0,newline));
+            buffer=buffer.slice(newline+1);
+            if(update.error)throw Error(update.error);
+            if(update.text){
+              const follow=followLatest();
+              result+=update.text;
+              answer.textContent=result;
+              if(follow)messages.scrollTop=messages.scrollHeight;
+              status.textContent='Responding…';
+            }
+            if(update.done){complete=true;incomplete=update.incomplete;break;}
+          }
+        }
+        if(controller!==pending)return;
+        if(!complete||!result.trim())throw Error('The reply was interrupted. Try sending your question again.');
+        history.push({role:'user',text},{role:'assistant',text:result});
+        history=history.slice(-120);
+        status.textContent=incomplete?'Reply reached the length limit.':'';
+        const follow=followLatest();
+        answer.replaceWith(renderMarkdown(result));
+        if(follow)messages.scrollTop=messages.scrollHeight;
+      }catch(error){
+        if(controller===pending){
+          pending.abort();status.textContent=error.message;
+          if(!question.value){question.value=text;helper=mode;}
+        }
+      }finally{
+        if(controller===pending){controller=null;send.disabled=false;}
+      }
+    });
+    refreshContext();
+  }
+  if(FEATURE_STATE.eventJournalPaused){
+    journal.append(make('p','notice','The journal editor is paused. Saved records are preserved.'));
+    return;
+  }
+  journalPanel.addEventListener('toggle',()=>{if(journalPanel.open)loadEvents();});
+  let journalAccount=account();
+  document.addEventListener('roster:context',()=>{
+    if(journalAccount===account())return;
+    journalAccount=account();loadEvents();
   });
   const journalHeader=make('div','event-toolbar'),eventSelect=make('select'),newEvent=make('button','','New event'),exportButton=make('button','','Export');eventSelect.setAttribute('aria-label','Saved event');journalHeader.append(eventSelect,newEvent,exportButton);journal.append(make('p','notice','Plan → choose → unlock tiers → compare → learn. Saved to this signed-in account’s cloud journal.'),journalHeader);
   const eventForm=make('form','event-form'),inputs={};const labels={name:'Event name',status:'Stage',selections:'Champion selections & reasons',expectations:'Expected benefits & assumptions',tier_targets:'Target tiers & attempt plan',results:'Actual tiers & results',lessons:'Expected vs actual · lessons for next event'};
   for(const field of Object.keys(labels)){const label=make('label','',labels[field]);const input=field==='status'?make('select'):field==='name'?make('input'):make('textarea');input.name=field;input.setAttribute('aria-label',labels[field]);if(field==='status'){for(const [value,name] of [['planning','Planning'],['active','In progress'],['reviewed','Reviewed']]){const option=make('option','',name);option.value=value;input.append(option);}}else{input.maxLength=field==='name'?120:6000;if(field!=='name')input.rows=3;}inputs[field]=input;label.append(input);eventForm.append(label);}
   const builder=make('fieldset','event-builder');builder.append(make('legend','','Build your event roster'),make('p','notice','Compare event candidates with this account’s entire imported roster. Add only champions available in the event; this search is your catalog, not an eligibility list.'));
   const limitLabel=make('label','','Planned selection limit (optional)'),limitInput=make('input');limitInput.type='number';limitInput.min='1';limitInput.max='20';limitInput.setAttribute('aria-label','Planned selection limit');limitLabel.append(limitInput);builder.append(limitLabel);
-  const candidateSearch=make('input');candidateSearch.type='search';candidateSearch.placeholder='Find a champion to compare…';candidateSearch.setAttribute('aria-label','Find event candidate');const searchResults=make('div','candidate-search-results'),candidateCards=make('div','event-candidates'),pickSummary=make('p','oracle-status'),compareCandidates=make('button','','Review candidates with Oracle');compareCandidates.type='button';builder.append(candidateSearch,searchResults,pickSummary,candidateCards,compareCandidates);eventForm.insertBefore(builder,eventForm.children[2]);
-  const reviewStatus=make('p','oracle-status');reviewStatus.setAttribute('role','status');builder.append(reviewStatus);
+  const candidateSearch=make('input');candidateSearch.type='search';candidateSearch.placeholder='Find a champion to compare…';candidateSearch.setAttribute('aria-label','Find event candidate');const searchResults=make('div','candidate-search-results'),candidateCards=make('div','event-candidates'),pickSummary=make('p','oracle-status'),compareCandidates=make('button','','Review candidates with Oracle');compareCandidates.type='button';compareCandidates.hidden=FEATURE_STATE.oraclePaused;builder.append(candidateSearch,searchResults,pickSummary,candidateCards,compareCandidates);eventForm.insertBefore(builder,eventForm.children[2]);
   let candidateIds=new Set(),championIds=new Set();
   const fromNotes=make('button','','Add candidates from numbered notes');fromNotes.type='button';builder.insertBefore(fromNotes,candidateSearch);fromNotes.addEventListener('click',()=>{const names=inputs.selections.value.split('\n').filter(line=>/^\s*\d+[.)]\s+/.test(line)).map(line=>line.replace(/^\s*\d+[.)]\s+/,'').trim().toLowerCase());const matches=compareRows().filter(c=>names.includes(c.name.toLowerCase()));if(!matches.length){eventStatus.textContent='No exact champion names found in numbered notes. Search the catalog to add candidates.';return;}matches.forEach(c=>candidateIds.add(c.id));changed();paintCandidates();});
   function changed(){dirty=true;eventStatus.textContent='Unsaved changes';}
@@ -88,7 +252,11 @@ export function mountOracle({data,getSelection}){
   }
   function paintSearch(){searchResults.replaceChildren();const term=candidateSearch.value.trim().toLowerCase();if(!term)return;const rows=compareRows().filter(c=>!candidateIds.has(c.id)&&c.name.toLowerCase().includes(term)).slice(0,8);for(const row of rows){const add=make('button','',`${row.name} · ${row.owned===true?'owned':row.owned===false?'not owned':'unknown'}`);add.type='button';add.setAttribute('aria-label','Add candidate '+row.name);add.addEventListener('click',()=>{candidateIds.add(row.id);candidateSearch.value='';changed();paintCandidates();paintSearch();});searchResults.append(add);}if(!rows.length)searchResults.append(make('p','notice','No matching catalog entry. Use the notes for a preview champion not yet in your imported catalog.'));}
   candidateSearch.addEventListener('input',paintSearch);limitInput.addEventListener('input',()=>{changed();paintCandidates();});
-  compareCandidates.addEventListener('click',async()=>{compareCandidates.disabled=true;reviewStatus.textContent='Saving candidates for review…';try{if((dirty||!currentEvent)&&!await saveEvent()){reviewStatus.textContent=eventStatus.textContent;return;}showChat();spoilers.checked=spoilers.checked||currentEvent.contains_spoilers;links.hidden=!spoilers.checked;question.value=`For ${currentEvent.name}, compare ALL available event options against my account-wide roster and named teams, including alternatives outside my saved shortlist when spoilers are enabled. Recommend ${currentEvent.selection_limit??'which'} champions to select, explain concrete champion mechanics, remaining development value and why the strongest excluded alternatives lose. Distinguish featured champions from selectable flex slots; use numeric tier targets only when supported. Separate known results from hypotheses. Do not assume every catalog champion is event-eligible.`;reviewStatus.textContent='Saved. Your review prompt is ready in DM Oracle. Use the action in DM Oracle to prepare or send it.';question.focus();}finally{compareCandidates.disabled=false;}});
+  compareCandidates.addEventListener('click',()=>{
+    openOracle();
+    question.value=`Compare the saved candidates for ${inputs.name.value.trim()||'this event'} against my roster.`;
+    question.focus();
+  });
   const spoilerEventLabel=make('label','toggle'),spoilerEvent=make('input');spoilerEvent.type='checkbox';spoilerEventLabel.append(spoilerEvent,document.createTextNode('This event record contains spoilers'));inputs.contains_spoilers=spoilerEvent;eventForm.append(spoilerEventLabel);
   const eventStatus=make('p','oracle-status'),save=make('button','','Save event'),revisions=make('details','event-revisions');save.type='submit';eventForm.append(save,eventStatus);journal.append(eventForm,revisions);
   let draftAccount=null;
@@ -96,10 +264,10 @@ export function mountOracle({data,getSelection}){
   function fill(event=null){currentEvent=event;draftAccount=account();for(const k of Object.keys(labels))inputs[k].value=event?.[k]??(k==='status'?'planning':'');inputs.contains_spoilers.checked=event?.contains_spoilers??false;candidateIds=new Set(event?.candidate_ids??[]);championIds=new Set(event?.champion_ids??[]);limitInput.value=event?.selection_limit??'';candidateSearch.value='';paintCandidates();paintSearch();dirty=false;eventStatus.textContent=event?`Saved revision ${event.revision} · ${new Date(event.updated_at).toLocaleString()}`:'New event · not saved';revisions.replaceChildren(make('summary','','Previous saved revisions'));for(const h of [...(event?.history??[])].reverse()){const section=make('section');section.append(make('h2','',`Revision ${h.revision} · ${h.status}`),make('p','',`Expected: ${h.expectations||'Not recorded'}`),make('p','',`Target tiers: ${h.tier_targets||'Not recorded'}`),make('p','',`Results: ${h.results||'Not recorded'}`),make('p','',`Lessons: ${h.lessons||'Not recorded'}`));revisions.append(section);}}
   eventForm.addEventListener('input',()=>{dirty=true;eventStatus.textContent='Unsaved changes';});
   function options(){eventSelect.replaceChildren(make('option','','New event'));eventSelect.options[0].value='';for(const e of events){const option=make('option','',e.name+' · '+e.status);option.value=e.id;eventSelect.append(option);}eventSelect.value=currentEvent?.id??'';}
-  async function loadEvents(){const id=account();if(dirty&&draftAccount===id)return;save.disabled=true;try{const result=await request('/api/events?account_id='+encodeURIComponent(id));if(id!==account())return;events=result.events;eventCache.set(id,events);fill();options();}catch(error){if(id===account()){events=[];fill();options();eventStatus.textContent=error.message;}}finally{if(id===account())save.disabled=false;}}
+  async function loadEvents(){const id=account();if(dirty&&draftAccount===id)return;save.disabled=true;try{const result=await request('/api/events?account_id='+encodeURIComponent(id));if(id!==account())return;events=result.events;fill();options();}catch(error){if(id===account()){events=[];fill();options();eventStatus.textContent=error.message;}}finally{if(id===account())save.disabled=false;}}
   eventSelect.addEventListener('change',()=>fill(events.find(e=>e.id===eventSelect.value)??null));newEvent.addEventListener('click',()=>{eventSelect.value='';fill();});
-  async function saveEvent(){const id=account();if(draftAccount!==id)return false;save.disabled=true;eventStatus.textContent='Saving…';try{const result=await request('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:id,id:currentEvent?.id??null,revision:currentEvent?.revision??null,event:readDraft()})});if(id!==account())return false;events=[...events.filter(e=>e.id!==result.event.id),result.event];eventCache.set(id,events);fill(result.event);options();return true;}catch(error){if(id===account())eventStatus.textContent=error.message;return false;}finally{if(id===account())save.disabled=false;}}
+  async function saveEvent(){const id=account();if(draftAccount!==id)return false;save.disabled=true;eventStatus.textContent='Saving…';try{const result=await request('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:id,id:currentEvent?.id??null,revision:currentEvent?.revision??null,event:readDraft()})});if(id!==account())return false;events=[...events.filter(e=>e.id!==result.event.id),result.event];fill(result.event);options();return true;}catch(error){if(id===account())eventStatus.textContent=error.message;return false;}finally{if(id===account())save.disabled=false;}}
   eventForm.addEventListener('submit',async event=>{event.preventDefault();await saveEvent();});
   exportButton.addEventListener('click',()=>{const blob=new Blob([JSON.stringify({schema_version:1,account_id:account(),events},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),link=make('a');link.href=url;link.download='ic-roster-lab-event-journal.json';link.click();URL.revokeObjectURL(url);});
-  showChat();paintMessages();configure();refreshContext();
+
 }

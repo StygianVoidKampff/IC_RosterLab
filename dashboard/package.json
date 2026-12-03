@@ -10,6 +10,7 @@
     "test": "node --test daily-refresh.test.mjs domain.test.mjs oracle.test.mjs markdown.test.mjs recommendation.test.mjs formation.test.mjs event-library.test.mjs game-server-sync.test.mjs sync-archive.test.mjs champion-reference.test.mjs variant-eligibility.test.mjs event-plan.test.mjs chest-codes.test.mjs"
   },
   "dependencies": {
+    "openai": "^7.68.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

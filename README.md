@@ -14,13 +14,21 @@ For direct roster updates, open **Settings**, select Steam or Epic, save that ac
 
 Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer.
 
-The **shared event strip** provides an event/champion picker, quick markings, four free picks, an XP Flex pick and unlimited optional Platinum Buy markings across Formations, Champions and Events. It collapses to a numbered portrait row with Free/Flex/Platinum badges. The Events workspace adds planning notes and pinned squad choices for each variant. Decisions autosave locally per account/event edition and survive event sync. Eligibility and required feat changes are rechecked against the current account roster. The formation target table follows the same event selection. See the [event planner design and behavior](docs/event-planner-design.md). This feature uses no AI calls and does not reactivate the paused Event Journal or DM Oracle.
+The **shared event strip** provides an event/champion picker, quick markings, four free picks, an XP Flex pick and unlimited optional Platinum Buy markings across Formations, Champions and Events. It collapses to a numbered portrait row with Free/Flex/Platinum badges. The Events workspace adds planning notes and pinned squad choices for each variant. Decisions autosave locally per account/event edition and survive event sync. Eligibility and required feat changes are rechecked against the current account roster. The formation target table follows the same event selection. See the [event planner design and behavior](docs/event-planner-design.md). Planning and eligibility checks run independently of DM Oracle.
 
 The **header chest** opens code discovery and redemption for the selected account. Find public codes, or paste a monthly batch of email codes and preview the extracted candidates locally. Only selected codes and the month are imported; email text/addresses/links are not sent to the server. Private imports and redemption history are Windows-encrypted under ignored local storage. Redemption is explicit, serial and account-scoped, with stop/retry controls and interrupted-outcome handling. It adds rewards without opening chests and uses no AI. See [chest code behavior](docs/chest-code-redeemer-investigation.md).
 
 ## Run the demo
 
-Use Python 3.8 or newer and Node.js 24. From the repository root, run these PowerShell commands:
+Use Python 3.8 or newer and Node.js 24. From the repository root, run the `dev` helper (`dev.cmd` / `dev.ps1` on Windows, or `./dev` in Bash/Codespaces):
+
+```powershell
+.\dev stack-up
+```
+
+Pass `-Install` (or `--install` in Bash) to force `npm --prefix dashboard install`, or `-NoBuild` (`--no-build`) to skip rebuilding the UI. Other subcommands: `.\dev build` and `.\dev test`.
+
+Equivalent manual PowerShell commands:
 
 ```powershell
 New-Item -ItemType Directory -Force private | Out-Null
@@ -31,7 +39,7 @@ npm --prefix dashboard run build:ui
 npm --prefix dashboard run start:local
 ```
 
-Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. The header refresh button updates events, champion reference data, public chest codes and every connected account. The local server also refreshes these together at startup when due and every 24 hours while running; successful timestamps survive restarts and failed sources retry after an hour. **Show spoilers** in Settings applies across pages and is saved in browser local storage, enabled by default. Upcoming previews are labeled and hidden when spoilers are off. Event and reference syncing uses public sources, never Oracle tokens. The DM Oracle and Event Journal are paused. The chest dialog defaults to **All accounts**, with combined redemption counts, separate Steam/Epic email-import panes, and independent histories and progress. Redemption requires an explicit click.
+Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. The header refresh button updates events, champion reference data, public chest codes and every connected account. The local server also refreshes these together at startup when due and every 24 hours while running; successful timestamps survive restarts and failed sources retry after an hour. **Show spoilers** in Settings applies across pages and is saved in browser local storage, enabled by default. Upcoming previews are labeled and hidden when spoilers are off. Event and reference syncing uses public sources, never Oracle tokens. DM Oracle is available with an OpenRouter API key. The legacy Event Journal editor remains paused. See [DM Oracle setup](docs/dm-oracle.md). The chest dialog defaults to **All accounts**, with combined redemption counts, separate Steam/Epic email-import panes, and independent histories and progress. Redemption requires an explicit click.
 
 ## Open the dashboard on your local network
 

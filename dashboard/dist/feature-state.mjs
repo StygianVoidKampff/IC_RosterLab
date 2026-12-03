@@ -1,5 +1,5 @@
-// Explicit user pause. Re-enable only when the user asks to resume these features.
-export const FEATURE_STATE=Object.freeze({oraclePaused:true,eventJournalPaused:true});
+// The legacy event journal editor remains paused.
+export const FEATURE_STATE=Object.freeze({oraclePaused:false,eventJournalPaused:true});
 
 export const SPOILERS_PREFERENCE_KEY='ic-roster-lab.preferences.spoilers';
 export function getSpoilersPreference(){

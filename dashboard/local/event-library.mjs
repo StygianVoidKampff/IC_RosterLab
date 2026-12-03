@@ -8,6 +8,12 @@ const reference=JSON.parse(fs.readFileSync(new URL('./event-variant-reference.js
 const slug=name=>name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
 const plain=text=>eventText(text.replace(/\[\/?[a-z][^\]]*\]/gi,''));
 
+export function readEventAugments(contents){
+  const section=String(contents??'').match(/\[h[1-3]\]Event Augments\[\/h[1-3]\]([\s\S]*?)(?=\[h[1-3]\]|$)/i)?.[1];
+  if(!section)return null;
+  return [...section.matchAll(/\[\*\]([\s\S]*?)(?=\[\/\*\]|\[\*\]|\[\/list\]|$)/gi)].map(([,raw])=>plain(raw).slice(0,1200)).filter(Boolean).slice(0,12);
+}
+
 export function readPublishedEvents(feed){
   const rows=feed?.appnews?.newsitems;
   if(!Array.isArray(rows))throw Error('The publisher feed returned an unexpected format.');
@@ -24,7 +30,7 @@ export function readPublishedEvents(feed){
     const featuredSection=contents.slice(0,flexSection.index).split(/\[h[1-3]\]Featured Champions?\[\/h[1-3]\]/i).at(-1);
     const featured=[...featuredSection.matchAll(/\[h[1-3]\]([^\[\r\n]+)\[\/h[1-3]\]/gi)].map(([,label])=>({name:plain(label),seat:null,role:'Featured'}));
     if(!featured.length||!flex.length)return [];
-    return [{id:row.gid,name,start:new Date(row.date*1000).toISOString(),source:'https://store.steampowered.com/news/app/627690/view/'+row.gid,champions:[...featured,...flex]}];
+    return [{id:row.gid,name,start:new Date(row.date*1000).toISOString(),source:'https://store.steampowered.com/news/app/627690/view/'+row.gid,augments:readEventAugments(contents),champions:[...featured,...flex]}];
   }).sort((a,b)=>b.start.localeCompare(a.start));
 }
 

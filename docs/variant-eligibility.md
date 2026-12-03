@@ -19,3 +19,24 @@ Wiki base stats and possible stat-feat maxima remain separate. New direct-sync s
 Conditional eligibility bypasses (champion links and special abilities), feat effects other than stat bonuses/alignment, patron overlays, damage-only clauses and formation placement are outside this evaluator. Damage rules are surfaced as a formation-review note, not mistaken for a prohibition on fielding support champions. The source text and limitations are accessible beside each variant.
 
 Reviewed rules are keyed to verified champion/variant name and number combinations. Upcoming Tanis rules have an explicit champion alias. Expand coverage by adding reviewed rule expressions and meaningful positive/negative tests in `dashboard/dist/variant-eligibility.mjs` and `dashboard/variant-eligibility.test.mjs`.
+
+
+### Shared interpretation
+
+`dashboard/dist/variant-rules.mjs` is the single interpretation layer for event
+requirements. It returns the rule expression, required-champion/movement state,
+formation notes, unresolved restrictions and a compact summary. Both the main
+variant target table and React requirements table consume that summary through
+the compatibility view adapter `variant-restrictions.mjs`. Eligibility imports the
+same rule result and evaluates it against account champions and owned feats.
+The view adapter contains no rule catalog or parser. Legacy reviewed annotations
+are retained inside the engine for supported semantic exceptions.
+
+Missing source text remains Unverified. Unsupported entry or formation-wide rules
+retain a Needs review explanation with full source rules available. Explicit
+Good/Evil-axis alignment and Lark's mixed affiliation/species/alignment/class/stat
+alternatives are supported by both summary and eligibility evaluation. Required
+champion detection is scoped to the event champion, including curly apostrophes
+and the phrase "can not be removed"; unrelated NPCs do not reserve its bench seat.
+Damage permissions and occupied formation slots are descriptive formation
+conditions, rather than blanket entry bans on support champions.

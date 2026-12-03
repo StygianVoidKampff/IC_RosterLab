@@ -97,4 +97,4 @@ export function ChestCodes({data}){
   </>;
 }
 
-function OpenChestIcon(){return <svg className="chest-icon" viewBox="0 0 36 36" aria-hidden="true"><path className="chest-lid" d="M5 13 8 4 29 7 31 16Z"/><path className="chest-inside" d="m5 20 4-6 19 1 3 5Z"/><circle className="chest-coins" cx="13" cy="18" r="3"/><circle className="chest-coins" cx="22" cy="18" r="3"/><path className="chest-base" d="M5 20h26v11H5Z"/><path className="chest-bands" d="M10 21v9m16-9v9M5 20h26"/><rect x="15" y="21" width="6" height="6" rx="1"/><path className="chest-spark" d="m31 1 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>;}
+function OpenChestIcon(){return <span className="brand-icon brand-icon-chest chest-icon" aria-hidden="true"/>;}
