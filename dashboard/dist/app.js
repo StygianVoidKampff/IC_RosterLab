@@ -4,7 +4,7 @@ import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountR
 import './credits-footer.mjs';
 import {mountEventPlanner} from './event-planner.mjs';
 import {findEventChampion} from './variant-rules.mjs';
-import {TEAM_ORDER,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
+import {squadNames,scoped,latestSnapshot,teamView,formationVersions} from './domain.mjs';
 
 import {mountOracle} from './oracle-ui.mjs';
 
@@ -19,7 +19,30 @@ const state={account:null,team:'The Art',mode:'lab',alternates:false,choices:{},
 
 let data;
 
+function teamNames(){return squadNames(data,state.account);}
+
 function familyKey(){return `${state.account}/${state.team}`;}
+function applySavedSquad(formation,template){
+  const index=data.formation_instances.findIndex(f=>f.id===formation.id);
+  if(index<0)data.formation_instances.push(formation);else data.formation_instances[index]=formation;
+  if(template&&!data.formation_templates.some(t=>t.id===template.id))data.formation_templates.push(template);
+  state.versions[`${formation.account_id}/${formation.name}`]=formation.id;
+  if(formation.account_id===state.account)state.team=formation.name;
+  render();
+}
+function appendCreateSquad(nav){
+  const button=el('button','squad-add','+');button.type='button';button.title='Create squad';button.setAttribute('aria-label','Create squad');
+  button.addEventListener('click',()=>{
+    const accountId=state.account,dialog=el('dialog','squad-create-dialog'),form=el('form'),heading=el('h2','','Create squad'),label=el('label','','Name'),input=el('input'),save=el('button','','Create'),cancel=el('button','','Cancel'),message=el('p');
+    input.required=true;input.maxLength=80;input.setAttribute('aria-label','Squad name');let n=1;while(teamNames().includes('Squad '+n))n++;input.value='Squad '+n;
+    save.type='submit';cancel.type='button';message.setAttribute('role','status');label.append(input);form.append(heading,label,save,cancel,message);dialog.append(form);document.body.append(dialog);
+    cancel.addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>dialog.remove());
+    form.addEventListener('submit',async e=>{e.preventDefault();save.disabled=true;message.textContent='';try{
+      const response=await fetch('/api/local/squads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,name:input.value.trim()})}),result=await response.json();
+      if(!response.ok)throw Error(result.error??'Could not create squad.');dialog.close();applySavedSquad(result.formation,result.template);
+    }catch(error){message.textContent=error.message;save.disabled=false;}});dialog.showModal();input.select();
+  });nav.append(button);
+}
 
 function selectedVersionId(){return state.versions[familyKey()]??formationVersions(data,state.account,state.team)[0]?.id??null;}
 
@@ -32,7 +55,7 @@ function selectTeam(name){
   if(name===state.team)return;
   state.team=name;
   render();
-  $(`#tab-${TEAM_ORDER.indexOf(name)}`).focus();
+  $(`#tab-${teamNames().indexOf(name)}`).focus();
 
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   pageTurn=$('#main').animate([{opacity:.5,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
@@ -41,14 +64,14 @@ function tabs(){
 
   const nav=$('#teams');nav.replaceChildren();
 
-  if(latestSnapshot(data,state.account)&&!scoped(data,'formation_instances',state.account).length){
-    const rosterTab=el('button','','Roster');rosterTab.id='tab-account-roster';rosterTab.setAttribute('role','tab');rosterTab.setAttribute('aria-selected','true');rosterTab.setAttribute('aria-controls','main');nav.append(rosterTab);$('#main').setAttribute('aria-labelledby',rosterTab.id);return;
+  if(!teamNames().length){
+    const rosterTab=el('button','','Roster');rosterTab.id='tab-account-roster';rosterTab.setAttribute('role','tab');rosterTab.setAttribute('aria-selected','true');rosterTab.setAttribute('aria-controls','main');nav.append(rosterTab);appendCreateSquad(nav);$('#main').setAttribute('aria-labelledby',rosterTab.id);return;
   }
   const selectedEventName=state.eventChampions[state.account];
   const selectedEventChampion=selectedEventName?findEventChampion(data.champions,selectedEventName):null;
-  TEAM_ORDER.forEach(name=>{
+  teamNames().forEach(name=>{
 
-    const button=el('button','',name);button.id='tab-'+TEAM_ORDER.indexOf(name);button.setAttribute('role','tab');button.setAttribute('aria-selected',String(state.team===name));button.setAttribute('aria-controls','main');button.tabIndex=state.team===name?0:-1;
+    const button=el('button','',name);button.id='tab-'+teamNames().indexOf(name);button.setAttribute('role','tab');button.setAttribute('aria-selected',String(state.team===name));button.setAttribute('aria-controls','main');button.tabIndex=state.team===name?0:-1;
 
     button.dataset.team=name;
     if(selectedEventName){
@@ -63,11 +86,12 @@ function tabs(){
     }
     button.addEventListener('click',()=>selectTeam(name));
 
-    button.addEventListener('keydown',event=>{let index=TEAM_ORDER.indexOf(name);if(event.key==='ArrowRight')index=(index+1)%TEAM_ORDER.length;else if(event.key==='ArrowLeft')index=(index+TEAM_ORDER.length-1)%TEAM_ORDER.length;else if(event.key==='Home')index=0;else if(event.key==='End')index=TEAM_ORDER.length-1;else return;event.preventDefault();selectTeam(TEAM_ORDER[index]);});nav.append(button);
+    button.addEventListener('keydown',event=>{let index=teamNames().indexOf(name);if(event.key==='ArrowRight')index=(index+1)%teamNames().length;else if(event.key==='ArrowLeft')index=(index+teamNames().length-1)%teamNames().length;else if(event.key==='Home')index=0;else if(event.key==='End')index=teamNames().length-1;else return;event.preventDefault();selectTeam(teamNames()[index]);});nav.append(button);
 
   });
 
-  $('#main').setAttribute('aria-labelledby','tab-'+TEAM_ORDER.indexOf(state.team));
+  appendCreateSquad(nav);
+  $('#main').setAttribute('aria-labelledby','tab-'+teamNames().indexOf(state.team));
 
 }
 
@@ -85,6 +109,7 @@ function empty(main){const section=el('section','empty');section.append(el('h2',
 
 function render(){
   pageTurn?.cancel();
+  if(!teamNames().includes(state.team))state.team=teamNames()[0]??'';
   document.dispatchEvent(new CustomEvent('roster:requirements-context',{detail:{mode:state.mode}}));
 
   document.dispatchEvent(new CustomEvent('roster:context'));
@@ -108,14 +133,13 @@ function render(){
   }
 
 
-  if(!snapshot){clearFormationWorkspace(main);empty(main);return;}
 
   if(!scoped(data,'formation_instances',state.account).length){renderAccountRoster(main,{data,accountId:state.account});return;}
-  if(state.team==='The Free'){clearFormationWorkspace(main);workflow(main);return;}
+  if(scoped(data,'workflows',state.account).some(w=>w.name===state.team)&&!scoped(data,'formation_instances',state.account).some(f=>f.name===state.team)){clearFormationWorkspace(main);workflow(main);return;}
 
   const view=teamView(data,state.account,state.team,selectedChoices(),selectedVersionId());
 
-  if(!view.instance){clearFormationWorkspace(main);main.append(el('section','empty','No formation created for this account.'));return;}
+  if(!view.instance){clearFormationWorkspace(main);main.append(el('section','empty','No squad created for this account.'));return;}
 
   const changed=Object.keys(selectedChoices()).some(i=>selectedChoices()[i]!==view.instance.recipe.choice_groups[i].options[0]);
 
@@ -126,7 +150,7 @@ function render(){
     onAlternates:value=>{state.alternates=value;render();},
     onVersion:id=>{state.versions[familyKey()]=id;render();},
     onSwap:(index,name)=>{state.choices[choiceKey()]={...selectedChoices(),[index]:name};render();},
-    onSaved:formation=>{data.formation_instances.push(formation);state.versions[`${formation.account_id}/${formation.name}`]=formation.id;render();},
+    onSaved:formation=>applySavedSquad(formation),
     onBenchmark:test=>{const index=data.test_runs.findIndex(t=>t.id===test.id);if(index<0)data.test_runs.push(test);else data.test_runs[index]=test;render();}
   });
 
@@ -265,7 +289,7 @@ try{
     if(event.defaultPrevented||state.mode!=='lab'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     if(event.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],dialog,[popover]:popover-open')||document.querySelector('dialog[open]'))return;
     if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
-    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.dataset.team??button.textContent).filter(name=>TEAM_ORDER.includes(name));
+    const teams=[...document.querySelectorAll('#teams [role="tab"]')].map(button=>button.dataset.team??button.textContent).filter(name=>teamNames().includes(name));
     if(teams.length<2)return;
     event.preventDefault();
     const index=teams.indexOf(state.team),step=event.key==='ArrowRight'?1:-1;

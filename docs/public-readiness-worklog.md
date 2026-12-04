@@ -13,7 +13,7 @@ Do not push or merge remote main without explicit permission.
 - Variant planner directly after, outside the event panel.
 - Main navigation calls formations Squads.
 
-## Feature 2: Squad workspace (next branch, confirm before starting)
+## Feature 2: Squad workspace (implemented: feature/squad-workspace)
 
 - Synthetic default data uses Squad 1 / Squad 2 rather than personal squad names.
 - Add squad button; edit champion choices and alternates in all seats.
@@ -44,3 +44,5 @@ images currently target the runner's architecture; multi-platform publishing is
 not configured. Local Compose still builds `ic-rosterlab:local`.
 
 Validation: all 82 dashboard tests passed. Headless UI checks covered both onboarding paths, modal settings, theme changes, mocked saves, credits and panel placement. An isolated Linux container with networking disabled verified onboarding persistence and encrypted synthetic credentials. Existing live accounts were checked read-only after deployment.
+
+Squad validation: 88 Node tests and 7 model tests pass. Headless tests used temporary project files for creation, all-seat editing, alternates, version history, notes and account isolation. Isolated Linux API tests verified schema-valid saves and first-real-sync demo cleanup without external network access. Existing account data is not marked as demo and remains untouched.

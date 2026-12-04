@@ -42,7 +42,7 @@
   ],
   "champions": [
     {
-      "id": 1,
+      "id": 900001,
       "name": "Demo striker",
       "seat": 1,
       "roles": null,
@@ -50,7 +50,7 @@
       "source_id": "demo"
     },
     {
-      "id": 2,
+      "id": 900002,
       "name": "Demo support",
       "seat": 2,
       "roles": null,
@@ -58,7 +58,7 @@
       "source_id": "demo"
     },
     {
-      "id": 3,
+      "id": 900003,
       "name": "Demo defender",
       "seat": 3,
       "roles": null,
@@ -80,7 +80,7 @@
       },
       "champions": [
         {
-          "id": 1,
+          "id": 900001,
           "owned": true,
           "gear": [
             {
@@ -116,7 +116,7 @@
           ]
         },
         {
-          "id": 2,
+          "id": 900002,
           "owned": true,
           "gear": [
             {
@@ -152,7 +152,7 @@
           ]
         },
         {
-          "id": 3,
+          "id": 900003,
           "owned": true,
           "gear": [
             {
@@ -198,8 +198,8 @@
   ],
   "formation_templates": [
     {
-      "id": "template",
-      "name": "The Art",
+      "id": "template-squad-1",
+      "name": "Squad 1",
       "recipe": {
         "choice_groups": [
           {
@@ -226,7 +226,36 @@
         "specializations": null,
         "role_overrides": [],
         "notes": [
-          "Synthetic lineup for trying the dashboard."
+          "Synthetic squad for trying the dashboard."
+        ],
+        "passive_counter_flex": []
+      }
+    },
+    {
+      "id": "template-squad-2",
+      "name": "Squad 2",
+      "recipe": {
+        "choice_groups": [
+          {
+            "options": [
+              "Demo striker"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo defender",
+              "Demo support"
+            ],
+            "optional": false
+          }
+        ],
+        "dps": "Demo striker",
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [
+          "Synthetic squad for trying the dashboard."
         ],
         "passive_counter_flex": []
       }
@@ -234,10 +263,10 @@
   ],
   "formation_instances": [
     {
-      "id": "formation",
+      "id": "steam-squad-1",
       "account_id": "steam",
-      "template_id": "template",
-      "name": "The Art",
+      "template_id": "template-squad-1",
+      "name": "Squad 1",
       "recipe": {
         "choice_groups": [
           {
@@ -264,16 +293,112 @@
         "specializations": null,
         "role_overrides": [],
         "notes": [
-          "Synthetic lineup for trying the dashboard."
+          "Synthetic squad for trying the dashboard."
         ],
         "passive_counter_flex": []
       },
-      "status": "untested"
+      "status": "untested",
+      "version": 1,
+      "user_notes": ""
+    },
+    {
+      "id": "steam-squad-2",
+      "account_id": "steam",
+      "template_id": "template-squad-2",
+      "name": "Squad 2",
+      "recipe": {
+        "choice_groups": [
+          {
+            "options": [
+              "Demo striker"
+            ],
+            "optional": false
+          },
+          {
+            "options": [
+              "Demo defender",
+              "Demo support"
+            ],
+            "optional": false
+          }
+        ],
+        "dps": "Demo striker",
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [
+          "Synthetic squad for trying the dashboard."
+        ],
+        "passive_counter_flex": []
+      },
+      "status": "untested",
+      "version": 1,
+      "user_notes": ""
+    },
+    {
+      "id": "epic-squad-1",
+      "account_id": "epic",
+      "template_id": "template-squad-1",
+      "name": "Squad 1",
+      "recipe": {
+        "choice_groups": [],
+        "dps": null,
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [],
+        "passive_counter_flex": []
+      },
+      "status": "untested",
+      "version": 1,
+      "user_notes": ""
+    },
+    {
+      "id": "epic-squad-2",
+      "account_id": "epic",
+      "template_id": "template-squad-2",
+      "name": "Squad 2",
+      "recipe": {
+        "choice_groups": [],
+        "dps": null,
+        "positions": null,
+        "specializations": null,
+        "role_overrides": [],
+        "notes": [],
+        "passive_counter_flex": []
+      },
+      "status": "untested",
+      "version": 1,
+      "user_notes": ""
     }
   ],
   "test_runs": [],
   "conclusions": [],
   "recommendations": [],
   "plans": [],
-  "workflows": []
+  "workflows": [],
+  "demo_seed": {
+    "champion_ids": [
+      900001,
+      900002,
+      900003
+    ],
+    "snapshot_ids": [
+      "demo-snapshot"
+    ],
+    "account_ids": [
+      "steam",
+      "epic"
+    ],
+    "formation_ids": [
+      "steam-squad-1",
+      "steam-squad-2",
+      "epic-squad-1",
+      "epic-squad-2"
+    ],
+    "template_ids": [
+      "template-squad-1",
+      "template-squad-2"
+    ]
+  }
 }

@@ -2,6 +2,10 @@
 export const TEAM_ORDER=['The Art','The Acquisition','The King','The Bloodline','The Miners','The Free','Need for Speed','The Small Farm','The Bufferman'];
 export const PURPOSE={ 'The Art':'Artemis DPS', 'The Acquisition':'Rosie DPS', 'The King':'King of Shadows DPS', 'The Bloodline':'Kas DPS · King of Shadows support / tank', 'The Miners':'Gold / favor', 'The Free':'Speed → push → gold / favor', 'Need for Speed':'Speed', 'The Small Farm':'Passive counters / background', 'The Bufferman':'Rust-centered experiment' };
 export const scoped=(data,kind,accountId)=>(data[kind]??[]).filter(r=>r.account_id===accountId);
+export function squadNames(data,accountId){
+  const names=[...new Set([...scoped(data,'formation_instances',accountId),...scoped(data,'workflows',accountId)].map(f=>f.name))];
+  return names.sort((a,b)=>(TEAM_ORDER.includes(a)?TEAM_ORDER.indexOf(a):TEAM_ORDER.length)-(TEAM_ORDER.includes(b)?TEAM_ORDER.indexOf(b):TEAM_ORDER.length));
+}
 export const benchSeats=cards=>Array.from({length:12},(_,index)=>({seat:index+1,cards:cards.filter(card=>card.identity?.seat===index+1)}));
 export const formationVersions=(data,accountId,name)=>scoped(data,'formation_instances',accountId).filter(f=>f.name===name).sort((a,b)=>(b.version??1)-(a.version??1));
 export function currentFormations(data,accountId,selectedId=null){

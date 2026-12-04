@@ -8,7 +8,7 @@ import {isIPv4} from 'node:net';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createWorker} from '../worker/index.mjs';
-import {saveFormationVersion,saveFormationBenchmark} from '../local/formation-store.mjs';
+import {saveFormationVersion,saveFormationBenchmark,createSquad,saveSquadNotes} from '../local/formation-store.mjs';
 import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {protectLocalText,unprotectLocalText,archiveGameSync} from '../local/sync-archive.mjs';
@@ -98,7 +98,8 @@ async function protectGameCredentials(value){
   return new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString -String $v -AsPlainText -Force; ConvertFrom-SecureString -SecureString $s"],{windowsHide:true,stdio:['pipe','pipe','pipe']});let encrypted='';child.stdout.on('data',c=>encrypted+=c);child.stderr.resume();child.on('error',()=>reject(Error('Windows credential protection unavailable.')));child.on('close',code=>code===0&&encrypted.trim()?resolve(encrypted.trim()):reject(Error('Could not protect local credentials.')));child.stdin.end(JSON.stringify(value));});
 }
 function updateSavedData(project){
-  for(const key of Object.keys(data))if(Object.hasOwn(project,key))data[key]=project[key];
+  for(const key of Object.keys(data))if(!Object.hasOwn(project,key))delete data[key];
+  for(const [key,value] of Object.entries(project))data[key]=value;
   assets['/data.json'].body=JSON.stringify(data);
   // Keep the portable dashboard export in step with the canonical saved records.
   const publicFields=['schema_version','accounts','data_sources','champions','snapshots','formation_templates','formation_instances','test_runs','conclusions','recommendations','plans','workflows'];
@@ -240,6 +241,12 @@ async function handleRequest(req,res){
         const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};delete v[input.account_id];fs.writeFileSync(vaultFile,JSON.stringify(v));
       }else throw Error('Unknown connection type.');
       send(res,200,{saved:true});return;
+    }
+    if(['/api/local/squads','/api/local/squad-notes'].includes(url.pathname)&&req.method==='POST'){
+      try{
+        const result=(url.pathname==='/api/local/squads'?createSquad:saveSquadNotes)(path.join(root,'private/project.json'),JSON.parse(body.toString()));
+        updateSavedData(result.project);send(res,200,{formation:result.saved,...(result.template?{template:result.template}:{})});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not save this squad. Your saved data is unchanged.'});}return;
     }
     if(url.pathname==='/api/local/formations'&&req.method==='POST'){
       try{
