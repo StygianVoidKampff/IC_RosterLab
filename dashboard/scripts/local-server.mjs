@@ -14,6 +14,7 @@ import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {protectLocalText,unprotectLocalText,archiveGameSync} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
+import {readEventJournal,captureEventJournal,journalSources} from '../local/event-journal-store.mjs';
 import {createChestCodeService} from '../local/chest-code-service.mjs';
 import {createDailyRefresh} from '../local/daily-refresh.mjs';
 import {createRedemptionSession} from '../local/code-redemption.mjs';
@@ -175,6 +176,17 @@ async function handleRequest(req,res){
           else send(res,200,{...await chestCodes.discover(),...await chestCodes.view(input.account_id)});
         }else send(res,400,{error:'Invalid chest-code action.'});
       }catch(error){send(res,error.status??400,{error:error.status?error.message:'The code operation could not finish. Check Connections or retry; review unknown results before redeeming again.'});}return;
+    }
+    if(url.pathname==='/api/local/event-journal'&&(req.method==='GET'||req.method==='POST')){
+      try{
+        const input=req.method==='POST'?JSON.parse(body.toString()):Object.fromEntries(url.searchParams);
+        const library=await savedEvents(bucket),event=library.events.find(e=>e.id===input.event_id);
+        if(!event){send(res,404,{error:'This event is not in the saved library.'});return;}
+        const directory=path.join(root,'private/event-journals');
+        const journal=req.method==='GET'?readEventJournal(directory,data,input.account_id,event):captureEventJournal(directory,data,event,readEventPlan(path.join(root,'private/event-plans'),data,input.account_id,event),input);
+        send(res,200,{journal,sources:journalSources(data,input.account_id)});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not load or capture the event journal. Saved records are unchanged.'});}
+      return;
     }
     if(url.pathname==='/api/local/event-plans'&&(req.method==='GET'||req.method==='POST')){
       try{

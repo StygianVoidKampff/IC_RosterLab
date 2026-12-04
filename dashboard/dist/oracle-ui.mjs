@@ -6,6 +6,7 @@ export function mountOracle({data,getSelection}){
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const panel=make('aside','oracle-dock');panel.id='oracle-panel';panel.hidden=true;
   const journalPanel=make('details','journal-panel'),journal=make('section','event-journal');
+  journalPanel.hidden=FEATURE_STATE.eventJournalPaused;
   journalPanel.append(make('summary','journal-heading',FEATURE_STATE.eventJournalPaused?'Event journal · paused':'Event journal'),journal);
   document.querySelector('#main').after(journalPanel);
 

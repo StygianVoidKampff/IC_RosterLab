@@ -1,5 +1,6 @@
 import {SUPPORTER_FLEX_TOOLTIP} from '../dist/event-mechanics.mjs';
 import {useSpoilers} from './use-spoilers.jsx';
+import {EventJournal} from './event-journal.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 
@@ -160,6 +161,7 @@ function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspa
       {label:'Other',statuses:['New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy']}
     ].map(group=>{const members=availableChampions.filter(c=>group.statuses.includes(decisions[eventChampionKey(c)]?.marking??'Unplanned'));return members.length?<section key={group.label} className="event-candidate-group" aria-label={group.label}><h3>{group.label}</h3><div className="event-candidate-group-cards">{members.map(c=><EventCandidate key={eventChampionKey(c)} champion={c} identity={findIdentity(reference,c)} marking={decisions[eventChampionKey(c)]?.marking??'Unplanned'} selected={key===eventChampionKey(c)} onSelect={()=>{setSelected(eventChampionKey(c));setInspection(null);onInspectChampion?.(c);}} onMark={value=>mark(eventChampionKey(c),value)}/>)}</div></section>:null;})}</div>}
     <div id="event-plan-accordion-picks" className="event-plan-collapsed-picks" aria-label="Planned event picks">{slots.map(slot=><EventPickSlot key={slot.key??slot.number} slot={slot} reference={reference} champions={event.champions} selected={selected} onSelect={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onInspectChampion?.(slot.champion);}}} onOpen={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onOpenEvents();}}} onAssign={value=>{if(value){mark(value,slot.marking);setSelected(value);setInspection(null);}else if(slot.key)mark(slot.key,'Unplanned');}}/>)}</div>
+    {expanded&&<EventJournal accountId={accountId} event={event} beforeCapture={async()=>{clearTimeout(timer.current);await flush();if(pending.current||saving.current||halt.current)throw Error('Wait for your event picks to finish saving, then capture again.');}}/>}
     {active&&workspaceContainer&&workspaceView==='squads'&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><EligibilityViews value={workspaceView} onChange={onWorkspaceView}/><div className="event-plan-desk"><div className="event-plan-detail"><header><div><h2>{comparison.main?.name??champion.name}</h2><span>Seat {comparison.main?.seat??champion.seat??'?'} · {comparison.state?.owned?'Owned':'Not owned'}{event.isSpoiler?' · Preview':''}</span></div></header>
 
       <div className="event-plan-legend"><span><i className="pass"/>Eligible</span><span><i className="review"/>Unsure</span><span><i className="blocked"/>Blocked</span><span>Choose a squad for each variant</span></div>

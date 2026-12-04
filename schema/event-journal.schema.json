@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Account event development journal v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "account_id", "event_id", "edition", "revision", "baseline", "after"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "account_id": {"type": "string"},
+    "event_id": {"type": "string"},
+    "edition": {"type": "string"},
+    "revision": {"type": "integer", "minimum": 0},
+    "baseline": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/capture"}]},
+    "after": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/capture"}}
+  },
+  "$defs": {
+    "capture": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "captured_at", "snapshot_id", "roster_synced_at", "provenance", "picks", "champions"],
+      "properties": {
+        "id": {"type": "string"}, "captured_at": {"type": "string"},
+        "snapshot_id": {"type": "string"}, "roster_synced_at": {"type": "string"},
+        "provenance": {"type": "object", "additionalProperties": false, "properties": {"source_id": {"type": "string"}, "import_method": {"type": "string"}}},
+        "picks": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "name", "marking", "slot"], "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "marking": {"type": "string"}, "slot": {"type": ["integer", "null"]}}}},
+        "champions": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "id", "name", "seat", "owned", "gear", "average_item_level"], "properties": {
+          "key": {"type": "string"}, "id": {"type": ["integer", "null"]}, "name": {"type": "string"}, "seat": {"type": ["integer", "null"]}, "owned": {"type": ["boolean", "null"]}, "average_item_level": {"type": ["number", "null"]},
+          "gear": {"type": "array", "maxItems": 6, "items": {"type": "object", "additionalProperties": false, "required": ["slot", "item_level"], "properties": {"slot": {"type": "integer", "minimum": 1, "maximum": 6}, "item_level": {"type": "number", "minimum": 0}}}}
+        }}}
+      }
+    }
+  }
+}

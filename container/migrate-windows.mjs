@@ -6,7 +6,7 @@ if(process.platform!=='win32')throw Error('Run migration on the original Windows
 const source=path.resolve('private'),target=path.resolve(process.argv[2]??'runtime-data');
 if(target===source||target.startsWith(source+path.sep)||fs.existsSync(target))throw Error('Choose a new destination outside private; existing data is never overwritten.');
 fs.mkdirSync(target,{recursive:true});
-for(const name of ['project.json','local-store','event-plans','chest-codes','sync-archive'])if(fs.existsSync(path.join(source,name)))fs.cpSync(path.join(source,name),path.join(target,name),{recursive:true});
+for(const name of ['project.json','local-store','event-plans','event-journals','chest-codes','sync-archive'])if(fs.existsSync(path.join(source,name)))fs.cpSync(path.join(source,name),path.join(target,name),{recursive:true});
 const portable=createPortableProtection(path.join(target,'local-store'));
 if(fs.existsSync('.env.local'))fs.copyFileSync('.env.local',path.join(target,'local-store/oracle.env'));
 async function convert(dir){
