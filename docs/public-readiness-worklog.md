@@ -46,3 +46,11 @@ not configured. Local Compose still builds `ic-rosterlab:local`.
 Validation: all 82 dashboard tests passed. Headless UI checks covered both onboarding paths, modal settings, theme changes, mocked saves, credits and panel placement. An isolated Linux container with networking disabled verified onboarding persistence and encrypted synthetic credentials. Existing live accounts were checked read-only after deployment.
 
 Squad validation: 88 Node tests and 7 model tests pass. Headless tests used temporary project files for creation, all-seat editing, alternates, version history, notes and account isolation. Isolated Linux API tests verified schema-valid saves and first-real-sync demo cleanup without external network access. Existing account data is not marked as demo and remains untouched.
+
+Squad editor refinement: removed the separate editing grid. Existing champion
+articles now hold primary, DPS and alternate controls, including editable empty
+seats. The overview uses a compact wrapping row with prominent benchmark values.
+Eight focused model tests and a headless temporary-data interaction check passed;
+the latter covered all twelve editable seats, alternate add/remove, cross-seat
+selection and an immutable version save. No live account writes or Oracle calls
+were made by these checks.

@@ -1026,15 +1026,6 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .squad-overview-toolbar,.squad-overview-performance{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
 .squad-overview-toolbar{margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)}
 .squad-overview-performance .lab-saved-state{margin-left:auto}
-.squad-editor{border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;background:var(--surface)}
-.squad-dps-picker{display:flex;align-items:center;gap:10px;font-size:12px;margin:12px 0}
-.squad-dps-picker select{min-width:0}
-.squad-editor-seats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.squad-editor-seat{min-width:0;border:1px solid var(--border);border-radius:6px;padding:9px;background:var(--soft)}
-.squad-editor-seat h3{font-size:12px;font-weight:500;color:var(--muted);margin:0 0 7px}
-.squad-editor-seat select{min-width:0;width:100%;padding:6px 4px;font-size:12px;margin:0 0 5px}
-.squad-editor-alternates{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
-.squad-editor-alternates button{font-size:10px;padding:3px 5px}
 .squad-notes{display:flex;flex-direction:column;gap:10px}
 .squad-notes label{display:flex;flex-direction:column;gap:6px;font-size:12px}
 .squad-notes textarea{width:100%;font:inherit;padding:9px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;resize:vertical}
@@ -1046,3 +1037,27 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .squad-create-dialog button{margin-right:8px}
 #teams .squad-add{font-size:23px;padding-inline:8px;color:var(--accent)}
 @media(max-width:800px){.squad-editor-seats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* One compact overview, and editing on the existing champion cards. */
+.squad-overview{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:11px 16px;margin-bottom:12px}
+.squad-overview-toolbar,.squad-overview-performance{display:contents;margin:0;padding:0;border:0}
+.squad-overview .lab-version{order:0;flex-shrink:0;gap:7px;font-size:11px}
+.squad-overview .lab-version select{padding:6px 8px}
+.squad-overview .lab-performance{order:1;gap:20px}
+.squad-overview .lab-score{min-width:84px}
+.squad-overview .lab-score>span{margin-bottom:4px}
+.squad-overview .lab-team-stats{order:2;gap:16px;padding-left:16px}
+.squad-overview .lab-team-stats>div{gap:4px}
+.squad-overview .lab-actions{order:3;margin-left:auto;gap:6px;flex-wrap:wrap}
+.squad-overview .lab-actions button{padding:7px 9px}
+.squad-overview .lab-switch{font-size:11px;margin-right:2px;gap:4px}
+.squad-overview .lab-saved-state:not(.preview){display:none}
+.squad-overview .lab-saved-state.preview{order:4;align-self:center;margin:0;font-size:10px}
+.squad-version-note{font:inherit;font-size:11px;width:175px;min-width:0;padding:7px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:5px}
+.lab-champion.is-editing .lab-champion-identity{display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.lab-champion.is-editing .lab-champion-identity select{margin:0}
+.lab-champion.is-editing .lab-role{font-size:10px}
+.lab-champion.is-editing .lab-dps-action{margin:8px 0 0;padding:5px;width:100%;border-radius:4px;font-size:11px}
+.lab-card-editor-alternates{margin-top:7px}
+.lab-card-editor-alternates select{width:100%;min-width:0;max-width:100%;font-size:11px;padding:5px 3px}
+.lab-card-alternate-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.lab-card-alternate-chips button{font-size:10px;padding:3px 5px}
