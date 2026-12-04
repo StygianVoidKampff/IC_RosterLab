@@ -84,6 +84,7 @@ function empty(main){const section=el('section','empty');section.append(el('h2',
 
 function render(){
   pageTurn?.cancel();
+  document.dispatchEvent(new CustomEvent('roster:requirements-context',{detail:{mode:state.mode}}));
 
   document.dispatchEvent(new CustomEvent('roster:context'));
 

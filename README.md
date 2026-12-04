@@ -14,16 +14,25 @@ For direct roster updates, open **Settings**, select Steam or Epic, save that ac
 
 Accounts with synced champions but no saved squads show a searchable roster with seat filters and gear cards. Complete sync responses are retained in account-specific Windows-encrypted local archives for future features, separate from safe normalized project data and excluded from Git and exports. Credits are collected in the shared footer.
 
-The **shared event strip** provides an event/champion picker, quick markings, four free picks, an XP Flex pick and unlimited optional Platinum Buy markings across Formations, Champions and Events. It collapses to a numbered portrait row with Free/Flex/Platinum badges. The Events workspace adds planning notes and pinned squad choices for each variant. Decisions autosave locally per account/event edition and survive event sync. Eligibility and required feat changes are rechecked against the current account roster. The formation target table follows the same event selection. See the [event planner design and behavior](docs/event-planner-design.md). Planning and eligibility checks run independently of DM Oracle.
+The **shared event strip** provides an event/champion picker, automatic slot 0 for the included new champion, quick markings, four free picks, an XP Flex pick and unlimited optional Platinum Buy markings across Formations, Champions and Events. A single numbered portrait row stays visible with New/Free/Flex/Platinum badges. Click to inspect a champion, double-click for the detailed event view, or right-click an editable slot to choose its champion. The labeled flag opens an in-place event selector and the full event roster with status menus on every page. Eligibility opens this panel automatically; manual event sync is in Settings. Unslotted champions are grouped as Candidates, Future, Unplanned/Meh and Parked, with category menus on right-click. Event variant requirements use one shared panel above the target strip and follow related champion selections; General Eligibility retains its search, filters and seat crosswalk. The Events workspace adds planning notes and pinned squad choices for each variant. Decisions autosave locally per account/event edition and survive event sync. Eligibility and required feat changes are rechecked against the current account roster. The formation target table follows the same event selection. See the [event planner design and behavior](docs/event-planner-design.md). Planning and eligibility checks run independently of DM Oracle.
 
 The **header chest** opens code discovery and redemption for the selected account. Find public codes, or paste a monthly batch of email codes and preview the extracted candidates locally. Only selected codes and the month are imported; email text/addresses/links are not sent to the server. Private imports and redemption history are Windows-encrypted under ignored local storage. Redemption is explicit, serial and account-scoped, with stop/retry controls and interrupted-outcome handling. It adds rewards without opening chests and uses no AI. See [chest code behavior](docs/chest-code-redeemer-investigation.md).
 
-## Run the demo
+## Run the deployment container
+
+Run `.\dev.cmd stack-up` to start the container on http://127.0.0.1:4176/.
+Use `stack-status`, `stack-logs`, `stack-restart`, or `stack-down` to control it.
+The same `dev` wrapper provides `up`, `status`, `logs`, `restart`, `stop`,
+`down`, and `container-build` commands. Data stays in `runtime-data/`.
+The app starts automatically whenever its container starts. See the
+[deployment guide](container/README.md) for migration, backups and rebuilds.
+
+## Run the development demo
 
 Use Python 3.8 or newer and Node.js 24. From the repository root, run the `dev` helper (`dev.cmd` / `dev.ps1` on Windows, or `./dev` in Bash/Codespaces):
 
 ```powershell
-.\dev stack-up
+.\dev local-up
 ```
 
 Pass `-Install` (or `--install` in Bash) to force `npm --prefix dashboard install`, or `-NoBuild` (`--no-build`) to skip rebuilding the UI. Other subcommands: `.\dev build` and `.\dev test`.
@@ -39,7 +48,7 @@ npm --prefix dashboard run build:ui
 npm --prefix dashboard run start:local
 ```
 
-Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. The header refresh button updates events, champion reference data, public chest codes and every connected account. The local server also refreshes these together at startup when due and every 24 hours while running; successful timestamps survive restarts and failed sources retry after an hour. **Show spoilers** in Settings applies across pages and is saved in browser local storage, enabled by default. Upcoming previews are labeled and hidden when spoilers are off. Event and reference syncing uses public sources, never Oracle tokens. DM Oracle is available with an OpenRouter API key. The legacy Event Journal editor remains paused. See [DM Oracle setup](docs/dm-oracle.md). The chest dialog defaults to **All accounts**, with combined redemption counts, separate Steam/Epic email-import panes, and independent histories and progress. Redemption requires an explicit click.
+Open [IC Roster Lab](http://127.0.0.1:4176/). Select **The Art** on the Steam demo account. The demo does not require credentials or a paid API. The header refresh button updates events, champion reference data, public chest codes and every connected account. The local server also refreshes these together at startup when due and every 24 hours while running; successful timestamps survive restarts and failed sources retry after an hour. **Show spoilers** in Settings applies across pages and is saved in browser local storage, enabled by default. Upcoming previews are labeled and hidden when spoilers are off. Event and reference syncing uses public sources, never Oracle tokens. DM Oracle is available with an OpenRouter API key. The new local Event journal in the expanded event flag captures immutable baseline and after-sync item levels plus saved event picks, without AI. A historical account sync can supply the baseline; full-roster comparisons remain account scoped. See [event journal design](docs/event-journal.md). The legacy Oracle journal editor remains separate and paused. See [DM Oracle setup](docs/dm-oracle.md). The chest dialog defaults to **All accounts**, with combined redemption counts, separate Steam/Epic email-import panes, and independent histories and progress. Redemption requires an explicit click.
 
 ## Open the dashboard on your local network
 

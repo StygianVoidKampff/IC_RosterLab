@@ -71,6 +71,9 @@ test('Oracle streams one completion with selected event picks, stats and scoped 
     assert.equal(context.event.planner_choices[0].source,pick_markings?'user_planner_draft':'user_saved_plan');
     assert.equal(context.event_knowledge.supporter_flex.total_boon_xp,10);
     assert.equal(context.event.shop_offers,null);assert.equal(context.event.shop_offers_complete,false);
+    assert.match(context.event.pick_numbering.six_and_higher,/Platinum Buy/);
+    assert.match(payload.messages[0].content,/Do not substitute a free squad swap for an event-pick decision/);
+    assert.match(payload.messages[0].content,/Never count the included champion as one of the four free picks/);
     assert.match(payload.messages[0].content,/ALL marking, assignment, event_slot and selected fields/);
     assert.match(payload.messages[0].content,/Buying|buying Platinum currency alone earns no Boon XP/);
     assert.match(payload.messages[0].content,/Do not default to yes/);
@@ -83,11 +86,12 @@ test('Oracle streams one completion with selected event picks, stats and scoped 
     assert.doesNotMatch(JSON.stringify(context),/Hidden event|Epic/);
   }
   assert.equal(calls.length,2);
-  const history=await (await worker.fetch(req('/api/oracle/history'),env)).json();
+  const history=await (await worker.fetch(req('/api/oracle/history?account_id=steam'),env)).json();
   assert.deepEqual(history.messages.map(entry=>entry.text),
     ['Plan the current event','Try Champion.','Plan the current event','Try Champion.']);
-  assert.deepEqual(await (await worker.fetch(req('/api/oracle/history',null,'other'),env)).json(),{messages:[]});
-  assert.deepEqual(await (await createWorker({},data).fetch(req('/api/oracle/history'),env)).json(),{messages:[]});
+  assert.deepEqual(await (await worker.fetch(req('/api/oracle/history?account_id=steam',null,'other'),env)).json(),{messages:[]});
+  assert.deepEqual(await (await worker.fetch(req('/api/oracle/history?account_id=epic'),env)).json(),{messages:[]});
+  assert.deepEqual(await (await createWorker({},data).fetch(req('/api/oracle/history?account_id=steam'),env)).json(),{messages:[]});
 });
 
 test('Oracle requires a configured key and still honors the feature pause',async()=>{
@@ -122,4 +126,13 @@ test('Oracle keeps personal paid picks separate from the full event roster, offe
 test('Reviewed event mechanics are supplied even without an event library or earlier conversation',async()=>{
   const context=await oracleContext(data,{account_id:'steam',message:'How does the supporter Flex unlock?'},{});
   assert.equal(context.event,null);assert.match(context.event_knowledge.purchase_economics,/real-money cost/);assert.equal(context.event_knowledge.supporter_flex.total_boon_xp,10);assert.equal(context.event_knowledge.supporter_flex.single_purchase_required,false);
+});
+
+test('Context hints are bounded topics and include detailed gear only for investment topics',async()=>{
+  const base={account_id:'steam',team:'Team',message:'Should I pick this champion?'};
+  const context=await oracleContext(data,{...base,context_hints:['event','event','invented hint']},{});
+  assert.deepEqual(context.guidance_context.hints,['event']);
+  assert.equal(context.investment_gear,undefined);
+  const investment=await oracleContext(data,{...base,context_hints:['event','legendary']},{});
+  assert.ok(Array.isArray(investment.investment_gear));
 });

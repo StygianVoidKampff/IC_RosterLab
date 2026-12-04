@@ -6,6 +6,7 @@ export function mountOracle({data,getSelection}){
   const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
   const panel=make('aside','oracle-dock');panel.id='oracle-panel';panel.hidden=true;
   const journalPanel=make('details','journal-panel'),journal=make('section','event-journal');
+  journalPanel.hidden=FEATURE_STATE.eventJournalPaused;
   journalPanel.append(make('summary','journal-heading',FEATURE_STATE.eventJournalPaused?'Event journal · paused':'Event journal'),journal);
   document.querySelector('#main').after(journalPanel);
 
@@ -29,7 +30,9 @@ export function mountOracle({data,getSelection}){
   actions.append(status,setup,send);
   form.append(question,actions);
   let history=[],historyVersion=0,controller=null,configured=false,currentEvent=null,events=[],dirty=false,helper;
+  const contextHints=new Set();
   const account=()=>getSelection().account;
+  let historyAccount=account();
 
   async function request(url,options){
     const response=await fetch(url,options);
@@ -54,6 +57,11 @@ export function mountOracle({data,getSelection}){
   }
   function refreshContext(){
     const selection=getSelection();
+    if(historyAccount!==selection.account){
+      historyAccount=selection.account;historyVersion++;
+      controller?.abort();controller=null;history=[];paintMessages();send.disabled=!configured;status.textContent='';
+      if(!panel.hidden)void syncHistory();
+    }
     context.textContent=[data.accounts.find(a=>a.id===selection.account)?.label,selection.team,
       selection.event_name==='Event plan'?null:selection.event_name].filter(Boolean).join(' · ');
 
@@ -83,17 +91,12 @@ export function mountOracle({data,getSelection}){
     if(launch)launch.hidden=view!=='closed';
     const chat=panel.querySelector('.oracle-chat');
     if(chat)chat.hidden=view!=='open';
-    const minimize=panel.querySelector('.oracle-minimize');
-    if(minimize){
-      minimize.textContent=view==='open'?'Minimize':'Expand';
-      minimize.setAttribute('aria-expanded',String(view==='open'));
-    }
   }
   async function syncHistory(){
     if(controller)return;
     const version=historyVersion;
     try{
-      const {messages}=await request('/api/oracle/history');
+      const {messages}=await request('/api/oracle/history?'+new URLSearchParams({account_id:account()}));
       if(!controller&&historyVersion===version&&Array.isArray(messages)){history=messages;paintMessages();}
     }catch{/* A current reply can still be displayed if history is temporarily unavailable. */}
   }
@@ -116,28 +119,23 @@ export function mountOracle({data,getSelection}){
     launch.addEventListener('click',openOracle);
 
     const header=make('div','oracle-dock-bar'),controls=make('div','oracle-dock-buttons');
-    const minimize=make('button','oracle-minimize','Minimize'),close=make('button','','Close');
+    const collapse=make('button','oracle-collapse',String.fromCharCode(0x2192));
     panel.setAttribute('aria-label','Oracle chat');
-    minimize.type=close.type='button';
-    minimize.addEventListener('click',()=>{
-      if(panel.dataset.view==='open'){setView('minimized');minimize.focus();}
-      else openOracle();
-    });
-    close.addEventListener('click',()=>{setView('closed');launch.focus();});
-    controls.append(minimize,close);header.append(context,controls);
+    collapse.type='button';collapse.title='Collapse DM Oracle';
+    collapse.setAttribute('aria-label','Collapse DM Oracle');
+    collapse.addEventListener('click',()=>{setView('closed');launch.focus();});
+    controls.append(collapse);header.append(context,controls);
     const chat=make('section','oracle-chat'),shortcuts=make('div','oracle-shortcuts');
     chat.id='oracle-chat';
-    minimize.setAttribute('aria-controls',chat.id);
+    collapse.setAttribute('aria-controls',chat.id);
     shortcuts.setAttribute('aria-label','Oracle helpers');
-    for(const [mode,label,prompt] of [
-      ['event','Plan current event','Do my current event selections make sense? Which candidates could improve my saved squads, and who would they replace? Which give me the most coverage in strict eligibility variants? If nothing is marked, recommend picks and explain why.'],
-      ['legendary','Legendary Development','How should I spend my Scales of Tiamat? Prioritize specific champions and Legendary slots for my squads, with reasons.'],
-      ['blacksmithing','Blacksmithing','Where should I spend Blacksmithing contracts? Prioritize champions and item effects that will most improve my squads.']
-    ]){
+    shortcuts.setAttribute('aria-label','Oracle context hints');
+    shortcuts.append(make('span','oracle-hint-label','Context:'));
+    for(const [mode,label] of [['event','Event planning'],['legendary','Legendary development'],['blacksmithing','Blacksmithing']]){
       const button=make('button','',label);
-      button.type='button';
-      button.title=mode==='legendary'?'Scales of Tiamat':label;
-      button.addEventListener('click',()=>{helper=mode;question.value=prompt;question.focus();});
+      button.type='button';button.setAttribute('aria-pressed','false');
+      button.title='Toggle '+label.toLowerCase()+' context for your questions. Stays selected for follow-ups; does not send a request.';
+      button.addEventListener('click',()=>{if(contextHints.has(mode))contextHints.delete(mode);else contextHints.add(mode);button.setAttribute('aria-pressed',String(contextHints.has(mode)));question.focus();});
       shortcuts.append(button);
     }
     const footer=make('div','oracle-dock-compose'),composer=make('div','oracle-input-row');
@@ -174,7 +172,7 @@ export function mountOracle({data,getSelection}){
         const response=await fetch('/api/oracle/chat',{method:'POST',headers:{'Content-Type':'application/json'},
           signal:pending.signal,body:JSON.stringify({account_id:selection.account,team:selection.team,
             formation_instance_id:selection.formation_instance_id,choices:selection.choices,message:text,
-            event_id:selection.event_id,pick_markings:markings,helper:mode,spoilers:getSpoilersPreference()})});
+            event_id:selection.event_id,pick_markings:markings,helper:mode,context_hints:[...contextHints],spoilers:getSpoilersPreference()})});
         if(!response.ok){
           const error=await response.json().catch(()=>null);
           throw Error(error?.error??'Oracle could not start the response.');

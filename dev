@@ -9,14 +9,25 @@ usage() {
 Usage: ./dev <command> [options]
 
 Commands:
-  stack-up   Ensure private/project.json exists, export data, build UI, and start the local server
+  up / stop / down / restart / status / logs   Control the deployment container
+  container-build Build the deployment image
+  stack-up   Start the deployment container on port 4176
+  stack-down Stop/remove the container; preserve data
+  stack-status Show container status
+  stack-logs Show recent container logs
+  stack-restart Restart container/app
+  local-up   Build and start the development server in the foreground
   build      Export validated dashboard data and build the dashboard UI
   test       Run Python (unittest) and dashboard (node --test) test suites
   help       Show this help message
 
 Options for stack-up:
-  --install   Run 'npm --prefix dashboard install' even if dashboard/node_modules exists
-  --no-build  Skip 'npm --prefix dashboard run build:ui'
+  --install   Rebuild the deployment image
+  --no-build  Require an existing deployment image
+
+Options for local-up:
+  --install   Reinstall dashboard dependencies
+  --no-build  Skip rebuilding the development UI
 EOF
 }
 
@@ -54,7 +65,24 @@ if [ "$#" -gt 0 ]; then
 fi
 
 case "$cmd" in
-  stack-up)
+  stack-up|up)
+    build_flag=''
+    for arg in "$@"; do
+      case "$arg" in
+        --install|--build) build_flag='--build' ;;
+        --no-build) build_flag='--no-build' ;;
+        *) echo "Unknown option: $arg" >&2; exit 1 ;;
+      esac
+    done
+    exec docker compose up -d --wait --wait-timeout 90 $build_flag
+    ;;
+  stack-down|down) exec docker compose down ;;
+  stack-stop|stop) exec docker compose stop ;;
+  stack-status|status) exec docker compose ps ;;
+  stack-logs|logs) exec docker compose logs --tail 100 rosterlab ;;
+  stack-restart|restart) exec docker compose restart rosterlab ;;
+  container-build) exec docker compose build ;;
+  local-up)
     run_export_and_build "$@"
     exec npm --prefix dashboard run start:local
     ;;

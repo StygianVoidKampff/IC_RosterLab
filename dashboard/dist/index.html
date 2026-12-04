@@ -19,13 +19,29 @@
   <select id="account" class="header-account-picker" aria-label="Game account"></select>
         <button id="roster-refresh" class="header-icon-button" type="button" aria-label="Refresh all sources and accounts" title="Refresh events, champions, codes and all connected accounts" disabled><span class="brand-icon brand-icon-refresh" aria-hidden="true"></span></button>
         <details class="header-settings" id="header-settings"><summary class="header-icon-button" aria-label="Settings" title="Settings"><span class="brand-icon brand-icon-settings" aria-hidden="true"></span></summary>
-          <div class="header-settings-panel"><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd" selected>Dungeons &amp; Dragons</option></select></label><a id="connections-link" href="/settings">Settings &amp; connections <span aria-hidden="true">↗</span></a></div>
+          <div class="header-settings-panel"><label class="theme-control" for="theme">Theme <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd" selected>Dungeons &amp; Dragons</option></select></label><div id="settings-event-sync"></div><a id="connections-link" href="/settings">Settings &amp; connections <span aria-hidden="true">↗</span></a></div>
         </details>
       </div>
     </header>
     <div id="roster-sync-status" class="roster-sync-notice" role="status" hidden></div>
 
+    <section class="shared-event-panel" aria-label="Event planning and variant requirements">
     <div id="event-context"></div>
+    <section class="event-planner" aria-label="Event planner">
+      <div class="event-planner-header">
+        <button id="planner-toggle" type="button" aria-expanded="true" aria-controls="planner-body">▾ Events</button>
+        <select id="planner-event" aria-label="Event" hidden></select>
+        <select id="planner-champion" hidden aria-label="View champion requirements" title="View champion requirements"></select>
+        <label class="planner-spoiler-toggle" hidden title="Include tentative upcoming events"><input id="planner-spoilers" type="checkbox" autocomplete="off" checked> Spoilers</label>
+        <button id="planner-clear-target" type="button" hidden>Clear target</button>
+        <button id="planner-sync" hidden type="button" aria-label="Sync events" title="Sync public event data">↻</button>
+      </div>
+        <div class="event-planner-body" id="planner-body">
+          <p id="planner-status" role="status"></p>
+          <div id="planner-variants"></div>
+        </div>
+    </section>
+    </section>
     <div id="lab-mode">
     <section class="variant-strip" aria-label="Variant targets">
       <button type="button" class="target-order" aria-label="Zone on top" aria-pressed="false" title="Swap the DPS and Zone rows"><span class="target-dps">Min DPS</span><span class="target-zone">Zone</span><span class="target-swap" aria-hidden="true">&#8645;</span></button>
@@ -46,20 +62,6 @@
         </div>
       </div>
       <div class="variant-coverage" id="variant-coverage" role="tooltip" hidden></div>
-    </section>
-    <section class="event-planner" aria-label="Event planner">
-      <div class="event-planner-header">
-        <button id="planner-toggle" type="button" aria-expanded="true" aria-controls="planner-body">▾ Events</button>
-        <select id="planner-event" aria-label="Event" hidden></select>
-        <select id="planner-champion" aria-label="View champion requirements" title="View champion requirements"></select>
-        <label class="planner-spoiler-toggle" hidden title="Include tentative upcoming events"><input id="planner-spoilers" type="checkbox" autocomplete="off" checked> Spoilers</label>
-        <button id="planner-clear-target" type="button" hidden>Clear target</button>
-        <button id="planner-sync" hidden type="button" aria-label="Sync events" title="Sync public event data">↻</button>
-      </div>
-        <div class="event-planner-body" id="planner-body">
-          <p id="planner-status" role="status"></p>
-          <div id="planner-variants"></div>
-        </div>
     </section>
     <nav id="teams" class="tabs" aria-label="Teams" role="tablist"></nav>
     <main id="main" role="tabpanel" tabindex="-1" aria-live="polite"><p class="empty">Loading your teams…</p></main>

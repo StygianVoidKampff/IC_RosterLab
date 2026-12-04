@@ -97,7 +97,7 @@ const stats=['STR','DEX','CON','INT','WIS','CHA'];
 const fullStats={strength:'STR',dexterity:'DEX',constitution:'CON',intelligence:'INT',wisdom:'WIS',charisma:'CHA'};
 const roleKey=value=>{const key=fold(value);return key==='goldfind'?'gold':key==='tanking'?'tank':key;};
 const aliases={tanthalashalfelven:'tanis',talinuran:'talin'};
-export function findEventChampion(champions,name){const key=aliases[fold(name)]??fold(name);return champions.find(c=>[c.name,c.fullName,c.shortName].some(n=>fold(n)===key));}
+export function findEventChampion(champions,name){const key=aliases[fold(name)]??fold(name);return champions.find(c=>[c.name,c.fullName,c.shortName].some(n=>(aliases[fold(n)]??fold(n))===key));}
 const stat=(name,min,max)=>({type:'stat',name,min,max});
 const any=(...rules)=>({type:'any',rules});
 const all=(...rules)=>({type:'all',rules});

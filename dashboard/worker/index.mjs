@@ -68,7 +68,10 @@ export function createWorker(assets,data,fetchApi=fetch,featureState=FEATURE_STA
         if(path==='/api/oracle/chat'&&featureState.oraclePaused)throw fail('DM Oracle is paused. No model API request was made.',423);
         if(path==='/api/events'&&featureState.eventJournalPaused)throw fail('The event journal is paused. Saved records are preserved.',423);
         if(path==='/api/oracle/history'&&request.method==='GET'){
-          return json({messages:histories.get(user)??[]});
+          const accountId=url.searchParams.get('account_id');
+          if(!accountId)return json({messages:[]});
+          accountFor(data,accountId);
+          return json({messages:histories.get(JSON.stringify([user,accountId]))??[]});
         }
         if(path==='/api/oracle/config'&&request.method==='GET'){
           return json({configured:!!env.OPENROUTER_API_KEY,model:env.LLM_MODEL?.trim()||'openrouter/free'});
@@ -99,11 +102,12 @@ export function createWorker(assets,data,fetchApi=fetch,featureState=FEATURE_STA
           if(!env.OPENROUTER_API_KEY)throw fail('Configure OPENROUTER_API_KEY to use DM Oracle.',503);
           const signal=AbortSignal.any([request.signal,AbortSignal.timeout(90000)]);
           try{
-            const history=histories.get(user)??[];
+            const historyKey=JSON.stringify([user,input.account_id]);
+            const history=histories.get(historyKey)??[];
             const stream=await openOracleStream({data,input,env,fetchApi,signal,history});
             const remember=text=>{
-              const messages=histories.get(user)??[];
-              histories.set(user,[...messages,{role:'user',text:input.message.trim()},{role:'assistant',text}].slice(-120));
+              const messages=histories.get(historyKey)??[];
+              histories.set(historyKey,[...messages,{role:'user',text:input.message.trim()},{role:'assistant',text}].slice(-120));
             };
             return new Response(oracleResponse(stream,remember),{headers:{...headers,'Content-Type':'application/x-ndjson; charset=utf-8'}});
           }catch(error){throw fail(...oracleError(error));}
