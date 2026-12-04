@@ -17,7 +17,7 @@ async function convert(dir){
   else if(entry.name.endsWith('.dpapi'))fs.writeFileSync(file,await portable.protect(await unprotectLocalText(fs.readFileSync(file,'utf8'))),{mode:0o600});
  }
 }
-await convert(path.join(target,'chest-codes'));await convert(path.join(target,'sync-archive'));
+await convert(path.join(target,'chest-codes'));await convert(path.join(target,'sync-archive'));await convert(path.join(target,'local-store'));
 const vaultFile=path.join(target,'local-store/game-connections.json');
 if(fs.existsSync(vaultFile)){
  const vault=JSON.parse(fs.readFileSync(vaultFile,'utf8'));

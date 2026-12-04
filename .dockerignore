@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!LICENSE
 !container/**
 !dashboard/package.json
 !dashboard/pnpm-lock.yaml

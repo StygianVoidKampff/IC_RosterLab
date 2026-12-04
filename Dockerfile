@@ -22,8 +22,10 @@ COPY --from=build /app/app ./app
 COPY --from=build /app/schema ./schema
 COPY --from=build /app/scripts/validate_sync.py ./scripts/validate_sync.py
 COPY --from=build /app/examples/project.json ./examples/project.json
+COPY LICENSE ./LICENSE
 COPY --from=build /app/dashboard/dist ./dashboard/dist
 COPY --from=build /app/dashboard/local ./dashboard/local
+COPY --from=build /app/dashboard/vendor ./dashboard/vendor
 COPY --from=build /app/dashboard/worker ./dashboard/worker
 COPY --from=build /app/dashboard/node_modules ./dashboard/node_modules
 COPY --from=build /app/dashboard/package.json ./dashboard/package.json

@@ -56,6 +56,14 @@ Do not run the Windows app and container against the same data directory togethe
 The default port mapping is restricted to the local host. The development container
 remains available independently for coding.
 
+Compose caps the application at `400m` memory with no extra container swap.
+This is separate from Docker/WSL's own memory overhead. On Windows, a host-local
+`.wslconfig` can cap the complete WSL 2 VM, for example `[wsl2]` with `memory=2GB`.
+That setting affects all WSL 2 distributions and needs a WSL restart to apply;
+it does not belong in the image or persistent account data.
+
 Verified with Docker Desktop: image builds successfully, an isolated Linux container
 serves the dashboard with HTTP 200, and portable credential encryption round-trips.
 The smoke test uses synthetic data and no external network access.
+
+On a new installation, the first-run dialog offers Demo or account setup. Settings opens in a dialog; choosing Demo leaves a Setup here hint until an account is connected. The choice is saved in the persistent data directory. Existing connected installations skip onboarding. Credentials saved through Settings are encrypted, including the optional Oracle API key. No AI subscription or key is needed for squads, syncing, event planning or the journal.
