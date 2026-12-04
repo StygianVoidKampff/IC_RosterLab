@@ -15,6 +15,7 @@ import {protectLocalText,unprotectLocalText,archiveGameSync} from '../local/sync
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 import {readEventJournal,captureEventJournal,journalSources} from '../local/event-journal-store.mjs';
+import {journalProgress} from '../dist/event-journal.mjs';
 import {createChestCodeService} from '../local/chest-code-service.mjs';
 import {createDailyRefresh} from '../local/daily-refresh.mjs';
 import {createRedemptionSession} from '../local/code-redemption.mjs';
@@ -198,7 +199,7 @@ async function handleRequest(req,res){
         if(!event){send(res,404,{error:'This event is not in the saved library.'});return;}
         const directory=path.join(root,'private/event-journals');
         const journal=req.method==='GET'?readEventJournal(directory,data,input.account_id,event):captureEventJournal(directory,data,event,readEventPlan(path.join(root,'private/event-plans'),data,input.account_id,event),input);
-        if(req.method==='GET'&&input.status_only==='1'){send(res,200,{has_baseline:!!journal.baseline});return;}
+        if(req.method==='GET'&&input.status_only==='1'){send(res,200,journalProgress(journal));return;}
         send(res,200,{journal,sources:journalSources(data,input.account_id)});
       }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not load or capture the event journal. Saved records are unchanged.'});}
       return;

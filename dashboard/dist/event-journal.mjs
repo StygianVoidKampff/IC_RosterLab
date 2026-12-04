@@ -1,3 +1,11 @@
+export function journalProgress(journal){
+  return {
+    has_baseline:!!journal?.baseline,
+    has_ended:!!journal?.after?.length,
+    baseline_synced_at:journal?.baseline?.roster_synced_at??null,
+    end_synced_at:journal?.after?.at(-1)?.roster_synced_at??null
+  };
+}
 export function eventJournalRows(journal,after,{eventOnly=true,changedOnly=false}={}){
   const baseline=journal?.baseline;
   if(!baseline)return [];

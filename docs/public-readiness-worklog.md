@@ -54,3 +54,21 @@ Eight focused model tests and a headless temporary-data interaction check passed
 the latter covered all twelve editable seats, alternate add/remove, cross-seat
 selection and an immutable version save. No live account writes or Oracle calls
 were made by these checks.
+
+Event panel controls: switching events now preserves expansion, and the event
+name is a passive label beside the flag toggle. A single action under the flag
+advances Start Event to End Event, then disappears after ending. Both actions
+require confirmation; End Event also requires explicit acknowledgement that it
+is final. The server rejects subsequent endings, preserving legacy comparisons.
+The journal uses three compact columns, with iLvl changes before pick changes.
+Three journal storage tests passed; mocked headless interactions covered flag
+placement, cancelling and confirming both actions, ending acknowledgement, newer
+sync requirements, ended state after reopening, event isolation, and the compact
+`10 → 254 (+244)` display. All capture writes in validation used temporary storage,
+with no Oracle calls.
+
+Journal status cleanup: one indicator beside the flag replaces the duplicated
+journal heading check and lifecycle status text. Ended journals use a gold check;
+the tooltip retains baseline/final roster timestamps. The compact status endpoint
+now returns ended state so the indicator restores even while collapsed. Four
+journal tests and mocked browser checks for all three states passed.
