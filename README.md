@@ -18,6 +18,12 @@ The **shared event strip** provides an event/champion picker, automatic slot 0 f
 
 The **header chest** opens code discovery and redemption for the selected account. Find public codes, or paste a monthly batch of email codes and preview the extracted candidates locally. Only selected codes and the month are imported; email text/addresses/links are not sent to the server. Private imports and redemption history are Windows-encrypted under ignored local storage. Redemption is explicit, serial and account-scoped, with stop/retry controls and interrupted-outcome handling. It adds rewards without opening chests and uses no AI. See [chest code behavior](docs/chest-code-redeemer-investigation.md).
 
+## A note from the creator
+
+Generative AI tools were used throughout this project's development. I used to be a developer a long, long time ago, but I no longer have the time or patience for it and I'm not building this to make money. I still wanted to get my ideas out there.
+
+The design ideas and decisions here are mine, built on the stellar work of the community tools credited below. IC Roster Lab is intended to augment those tools, not replace them. All ideas are welcome, even if you think this is a generative, sloppy abomination. I've enjoyed putting it together and using it.
+
 ## Run the deployment container
 
 Run `.\dev.cmd stack-up` to start the container on http://127.0.0.1:4176/.

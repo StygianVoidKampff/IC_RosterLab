@@ -1,3 +1,4 @@
+import {mountPublicSetup} from './public-setup.mjs';
 import {getSpoilersPreference} from './feature-state.mjs';
 import {renderFormationWorkspace,renderChestCodes,renderEventPlan,renderAccountRoster,clearFormationWorkspace,renderChampionReference} from './formation-workspace.mjs';
 import './credits-footer.mjs';
@@ -244,41 +245,15 @@ function mountVariantTargets(){
 let oracleEvent=null;
 document.addEventListener('roster:event-selected',event=>{oracleEvent=event.detail;});
 mountEventPlanner(mountVariantTargets());
-const themeSelect=$('#theme');
-
 const themeKey='ic-roster-lab.theme';
-const settingsMenu=$('#header-settings');
-document.addEventListener('pointerdown',event=>{if(settingsMenu.open&&!settingsMenu.contains(event.target))settingsMenu.open=false;});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&settingsMenu.open){settingsMenu.open=false;settingsMenu.querySelector('summary').focus();}});
-$('#connections-link').addEventListener('click',()=>{settingsMenu.open=false;});
-
 function applyTheme(theme){
+  if(!['system','light','dark','dnd'].includes(theme))return;
   pageTurn?.cancel();
-
   if(theme==='system')delete document.documentElement.dataset.theme;
-
   else document.documentElement.dataset.theme=theme;
-
 }
-
-try{
-
-  const savedTheme=localStorage.getItem(themeKey);
-
-  if([...themeSelect.options].some(option=>option.value===savedTheme))themeSelect.value=savedTheme;
-
-}catch{}
-
-applyTheme(themeSelect.value);
-
-themeSelect.addEventListener('change',()=>{
-
-  applyTheme(themeSelect.value);
-
-  try{localStorage.setItem(themeKey,themeSelect.value);}catch{}
-
-});
-
+const publicSetup=mountPublicSetup({getAccount:()=>state.account,onTheme:applyTheme,onUpdated:()=>document.dispatchEvent(new CustomEvent('roster:daily-refreshed'))});
+window.addEventListener('storage',e=>{if(e.key===themeKey)applyTheme(e.newValue??'dnd');});
 try{
 
   const response=await fetch('./data.json');if(!response.ok)throw new Error('data unavailable');data=await response.json();
@@ -325,6 +300,7 @@ try{
     finally{rosterRefresh.disabled=false;rosterRefresh.classList.remove('syncing');rosterRefresh.removeAttribute('aria-busy');$('#account').disabled=false;}
   });
 
+  void publicSetup.start();
   mountOracle({data,getSelection:()=>({account:state.account,team:state.team,choices:selectedChoices(),formation_instance_id:selectedVersionId(),event_id:oracleEvent?.eventId??$('#planner-event').value,
     event_edition:document.querySelector('[aria-label="Event to plan"]')?.value,
     event_name:document.querySelector('.event-plan-frame-heading')?.textContent})});

@@ -15,8 +15,9 @@ async function jsonRequest(url,options){
   return body;
 }
 export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents,onInspectChampion,generalRequest}){
-  const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[error,setError]=useState(''),[syncing,setSyncing]=useState(false);
+  const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[error,setError]=useState('');
   const spoilers=useSpoilers();
+  const [journalStatus,setJournalStatus]=useState(null);
   const visibleReference=(reference?.champions??[]).filter(c=>spoilers||!c.spoiler);
   const [championsByEdition,setChampionsByEdition]=useState({});
   const [workspaceView,setWorkspaceView]=useState('eligibility');
@@ -51,6 +52,14 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
   },[library]);
   const events=(library?.events??[]).filter(e=>spoilers||!e.isSpoiler);
   const event=events.find(e=>eventEdition(e)===edition)??events.find(e=>e.id===defaultEventId(events))??events[0];
+  const journalKey=event?`${accountId}/${eventEdition(event)}`:null;
+  const baselineState=journalStatus?.key===journalKey?(journalStatus.baseline?'saved':'missing'):'loading';
+  useEffect(()=>{
+    if(!event)return;
+    let active=true;
+    jsonRequest('/api/local/event-journal?'+new URLSearchParams({account_id:accountId,event_id:event.id,status_only:'1'})).then(value=>{if(active)setJournalStatus({key:journalKey,baseline:value.has_baseline});}).catch(()=>{});
+    return ()=>{active=false;};
+  },[accountId,event?.id]);
   const selectedEventChampion=event?.champions.find(c=>eventChampionKey(c)===championsByEdition[eventEdition(event)])??event?.champions[0];
   useEffect(()=>{if(event&&selectedEventChampion)document.dispatchEvent(new CustomEvent('roster:event-selected',{detail:{eventId:event.id,championName:selectedEventChampion.name,spoilers}}));},[event?.id,selectedEventChampion?.name,spoilers]);
   useEffect(()=>{
@@ -68,20 +77,15 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
     return ()=>document.removeEventListener('keydown',cycle);
   },[active,event,selectedEventChampion,workspaceView]);
   function openSquads(){setWorkspaceView('squads');onOpenEvents();}
-  async function sync(){setSyncing(true);setError('');try{
-    const result=await jsonRequest('/api/local/event-library',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({includeSpoilers:spoilers})});
-    document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result}));
-  }catch(e){setError(e.message);}finally{setSyncing(false);}}
   return <>
-    {document.querySelector('#settings-event-sync')&&createPortal(<button type="button" disabled={syncing} onClick={sync}>{syncing?'Syncing events…':'Sync events'}</button>,document.querySelector('#settings-event-sync'))}
     <section className="shared-event-context event-plan-accordion" data-expanded={expanded} aria-label="Shared event planning">
     <div className="event-plan-control" id="event-plan-accordion-fields">
-      <button type="button" className="event-plan-collapse" aria-label={expanded?'Collapse event plan':'Expand event plan'} aria-expanded={expanded} onClick={togglePanel} aria-controls="event-plan-event-choice event-plan-accordion-picks" title={expanded?'Collapse event planning. Click a champion to inspect; right-click to change their event status.':'Open event planning to choose an event and organize champion picks. Click a champion to inspect; right-click to change their event status.'}><span className="brand-icon brand-icon-event-selection" aria-hidden="true"/>{!expanded&&<span className="event-plan-control-label">{event?.name??'Choose event'}</span>}</button>
+      <button type="button" className="event-plan-collapse" aria-label={expanded?'Collapse event plan':'Expand event plan'} aria-expanded={expanded} onClick={togglePanel} aria-controls="event-plan-event-choice event-plan-accordion-picks" title={expanded?'Collapse event planning. Click a champion to inspect; right-click to change their event status.':'Open event planning to choose an event and organize champion picks. Click a champion to inspect; right-click to change their event status.'}><span className="brand-icon brand-icon-event-selection" aria-hidden="true"/>{!expanded&&<span className="event-plan-control-label">{event?.name??'Choose event'}</span>}{baselineState!=='loading'&&<span className={'event-baseline-status '+baselineState} role="img" aria-label={baselineState==='saved'?'Event baseline saved':'Event baseline missing'} title={baselineState==='saved'?'Journal baseline saved':'No journal baseline captured'}>{baselineState==='saved'?'\u2713':'\u26A0'}</span>}</button>
       {expanded&&<select autoFocus id="event-plan-event-choice" aria-label="Event to plan" value={event?eventEdition(event):''} onChange={e=>{setEdition(e.target.value);togglePanel();}}>{events.map(e=><option key={e.id} value={eventEdition(e)}>{e.name} · {e.start.slice(0,4)}{e.isSpoiler?' · Preview':''}</option>)}</select>}
     </div>
     {error&&<p className="event-plan-error" role="alert">{error}</p>}
     {active&&workspaceContainer&&reference&&workspaceView==='eligibility'&&createPortal(<section className="general-eligibility-workspace"><EligibilityViews value={workspaceView} onChange={setWorkspaceView}/><EligibilityCrosswalk key={accountId} data={data} accountId={accountId} champions={visibleReference} event={event} eventChampion={selectedEventChampion} onChooseContext={expandPanel} onChooseChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/></section>,workspaceContainer)}
-    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Use Settings to sync events.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
+    {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Use Settings to sync events.</p>:<PlanLoader key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} onJournalStatus={baseline=>setJournalStatus({key:journalKey,baseline})} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
   </section></>;
 }
 function PlanLoader(props){
@@ -90,7 +94,7 @@ function PlanLoader(props){
   if(error)return <div role="alert">{error} <button onClick={()=>setAttempt(attempt+1)}>Retry</button></div>;
   return plan?<PlanEditor key={`${props.accountId}/${plan.edition}/${attempt}`} {...props} initialPlan={plan} onReload={()=>{setPlan(null);setAttempt(attempt+1);}}/>:<p>Loading saved decisions…</p>;
 }
-function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspaceContainer,active,onOpenEvents,onInspectChampion,includeSpoilers,selectedKey,onSelectChampion,expanded,onExpand,workspaceView,onWorkspaceView}){
+function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspaceContainer,active,onOpenEvents,onInspectChampion,includeSpoilers,selectedKey,onSelectChampion,expanded,onExpand,workspaceView,onWorkspaceView,onJournalStatus}){
   const draftKey=`ic-roster-lab.event-plan/${accountId}/${initialPlan.edition}`;
   const selected=selectedKey,setSelected=onSelectChampion;
   const [inspection,setInspection]=useState(null);
@@ -161,7 +165,7 @@ function PlanEditor({data,accountId,event,reference,initialPlan,onReload,workspa
       {label:'Other',statuses:['New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy']}
     ].map(group=>{const members=availableChampions.filter(c=>group.statuses.includes(decisions[eventChampionKey(c)]?.marking??'Unplanned'));return members.length?<section key={group.label} className="event-candidate-group" aria-label={group.label}><h3>{group.label}</h3><div className="event-candidate-group-cards">{members.map(c=><EventCandidate key={eventChampionKey(c)} champion={c} identity={findIdentity(reference,c)} marking={decisions[eventChampionKey(c)]?.marking??'Unplanned'} selected={key===eventChampionKey(c)} onSelect={()=>{setSelected(eventChampionKey(c));setInspection(null);onInspectChampion?.(c);}} onMark={value=>mark(eventChampionKey(c),value)}/>)}</div></section>:null;})}</div>}
     <div id="event-plan-accordion-picks" className="event-plan-collapsed-picks" aria-label="Planned event picks">{slots.map(slot=><EventPickSlot key={slot.key??slot.number} slot={slot} reference={reference} champions={event.champions} selected={selected} onSelect={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onInspectChampion?.(slot.champion);}}} onOpen={()=>{if(slot.champion){setSelected(slot.key);setInspection(null);onOpenEvents();}}} onAssign={value=>{if(value){mark(value,slot.marking);setSelected(value);setInspection(null);}else if(slot.key)mark(slot.key,'Unplanned');}}/>)}</div>
-    {expanded&&<EventJournal accountId={accountId} event={event} beforeCapture={async()=>{clearTimeout(timer.current);await flush();if(pending.current||saving.current||halt.current)throw Error('Wait for your event picks to finish saving, then capture again.');}}/>}
+    {expanded&&<EventJournal accountId={accountId} event={event} onStatus={onJournalStatus} beforeCapture={async()=>{clearTimeout(timer.current);await flush();if(pending.current||saving.current||halt.current)throw Error('Wait for your event picks to finish saving, then capture again.');}}/>}
     {active&&workspaceContainer&&workspaceView==='squads'&&createPortal(<section className="event-plan-workspace" aria-label="Event squad comparison"><EligibilityViews value={workspaceView} onChange={onWorkspaceView}/><div className="event-plan-desk"><div className="event-plan-detail"><header><div><h2>{comparison.main?.name??champion.name}</h2><span>Seat {comparison.main?.seat??champion.seat??'?'} · {comparison.state?.owned?'Owned':'Not owned'}{event.isSpoiler?' · Preview':''}</span></div></header>
 
       <div className="event-plan-legend"><span><i className="pass"/>Eligible</span><span><i className="review"/>Unsure</span><span><i className="blocked"/>Blocked</span><span>Choose a squad for each variant</span></div>

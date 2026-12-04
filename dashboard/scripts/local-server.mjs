@@ -53,14 +53,16 @@ const forwardedOrigin=forwardedHost?`https://${forwardedHost}`:null;
 const token=crypto.randomBytes(32).toString('hex');
 const sessionCookie=`ic_local=${token}; HttpOnly; SameSite=Strict; Path=/${inCodespaces?'; Secure':''}`;
 const vaultFile=path.join(privateDir,'game-connections.json'),envFile=process.env.IC_ROSTER_ENV_FILE??path.join(root,'.env.local');
-function oracleSetting(name){
+const oracleKeyFile=path.join(privateDir,'oracle-api-key.dpapi');
+async function oracleSetting(name){
+  if(name==='OPENROUTER_API_KEY'&&!process.env[name]&&fs.existsSync(oracleKeyFile))return unprotectLocalText(fs.readFileSync(oracleKeyFile,'utf8'));
   const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
   const line=text.split(/\r?\n/).find(l=>l.startsWith(name+'='));
   return process.env[name]??line?.slice(name.length+1).trim().replace(/^['"]|['"]$/g,'')??'';
 }
 const bucket={async get(key){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json');if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,'utf8'));return {etag:value.etag,json:async()=>JSON.parse(value.text)};},async put(key,text,options={}){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json'),previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;if(options.onlyIf instanceof Headers&&previous)return null;if(options.onlyIf?.etagMatches&&options.onlyIf.etagMatches!==previous?.etag)return null;const etag=crypto.createHash('sha256').update(text).digest('hex');fs.writeFileSync(file+'.tmp',JSON.stringify({etag,text}));fs.renameSync(file+'.tmp',file);return {etag};}};
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml'};
-const assets={};for(const name of ['index.html','styles.css','app.js','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-icon.svg','markdown-view.mjs','event-planner.mjs','variant-restrictions.mjs','variant-rules.mjs','event-mechanics.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
+const assets={};for(const name of ['index.html','styles.css','app.js','public-setup.mjs','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-icon.svg','markdown-view.mjs','event-planner.mjs','variant-restrictions.mjs','variant-rules.mjs','event-mechanics.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
 assets['/dragon-ornament.webp']={body:fs.readFileSync(path.join(dist,'dragon-ornament.webp')),type:'image/webp'};
 for(const name of ['logo.png','icons-unframed.png','banner-scroll.png'])assets['/assets/branding/'+name]={body:fs.readFileSync(path.join(dist,'assets/branding',name)),type:'image/png'};
 assets['/data.json']={body:JSON.stringify(data),type:'application/json'};
@@ -148,11 +150,22 @@ async function handleRequest(req,res){
       send(res,404,{error:'Connections are available in the desktop setup.'});return;
     }
     if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
-    if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!oracleSetting('OPENROUTER_API_KEY'),accounts:gameStatus()});return;}
+    if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!(await oracleSetting('OPENROUTER_API_KEY')),accounts:gameStatus()});return;}
     if(url.pathname==='/api/local/champion-reference'&&req.method==='GET'){
       try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/setup'&&(req.method==='GET'||req.method==='POST')){
+      const file=path.join(privateDir,'onboarding.json');
+      if(req.method==='POST'){
+        const input=JSON.parse(body.toString());
+        if(!input||Object.keys(input).length!==1||!['demo','setup'].includes(input.mode)){send(res,400,{error:'Choose Demo or account setup.'});return;}
+        fs.writeFileSync(file,JSON.stringify({mode:input.mode}),{mode:0o600});
+      }
+      const hasConnections=gameStatus().some(a=>a.connected),pristine=!hasConnections&&data.accounts.every(a=>!a.last_synced_at);
+      const saved=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;
+      send(res,200,{first_run:!inCodespaces&&pristine&&!saved,show_setup_hint:!inCodespaces&&pristine&&saved?.mode==='demo',has_connections:hasConnections});return;
+    }
     if(url.pathname==='/api/local/daily-refresh'&&req.method==='GET'){
       send(res,200,dailyRefresh.status());return;
     }
@@ -184,6 +197,7 @@ async function handleRequest(req,res){
         if(!event){send(res,404,{error:'This event is not in the saved library.'});return;}
         const directory=path.join(root,'private/event-journals');
         const journal=req.method==='GET'?readEventJournal(directory,data,input.account_id,event):captureEventJournal(directory,data,event,readEventPlan(path.join(root,'private/event-plans'),data,input.account_id,event),input);
+        if(req.method==='GET'&&input.status_only==='1'){send(res,200,{has_baseline:!!journal.baseline});return;}
         send(res,200,{journal,sources:journalSources(data,input.account_id)});
       }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not load or capture the event journal. Saved records are unchanged.'});}
       return;
@@ -214,7 +228,9 @@ async function handleRequest(req,res){
       if(input.type==='openrouter'){
         if(typeof input.api_key!=='string'||!/^sk-or-[A-Za-z0-9_-]+$/.test(input.api_key))throw Error('Enter a valid API key.');
         const previous=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
-        const lines=previous.split(/\r?\n/).filter(l=>!/^OPENROUTER_API_KEY=/.test(l));lines.push('OPENROUTER_API_KEY='+input.api_key);fs.writeFileSync(envFile,lines.join('\n')+'\n',{mode:0o600});
+        const encrypted=await protectLocalText(input.api_key),temporary=oracleKeyFile+'.tmp';
+        fs.writeFileSync(temporary,encrypted,{mode:0o600});fs.renameSync(temporary,oracleKeyFile);
+        const lines=previous.split(/\r?\n/).filter(l=>!/^OPENROUTER_API_KEY=/.test(l));if(fs.existsSync(envFile))fs.writeFileSync(envFile,lines.join('\n')+'\n',{mode:0o600});
       }else if(input.type==='game'){
         if(!data.accounts.some(a=>a.id===input.account_id))throw Error('Unknown account.');
         if(typeof input.user_id!=='string'||typeof input.hash!=='string'||!input.user_id.trim()||!input.hash.trim()||input.user_id.length>200||input.hash.length>1000)throw Error('Enter the account userId and hash.');
@@ -258,7 +274,7 @@ async function handleRequest(req,res){
     const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value&&name!=='oai-authenticated-user-id'&&!(onLan&&name==='authorization'))headers.set(name,String(value));headers.set('oai-authenticated-user-id','local-player');
     const connection=new AbortController();
     res.once('close',()=>{if(!res.writableEnded)connection.abort();});
-    const response=await worker.fetch(new Request(url,{method:req.method,headers,signal:connection.signal,...(body.length?{body}: {})}),{OPENROUTER_API_KEY:oracleSetting('OPENROUTER_API_KEY'),LLM_MODEL:oracleSetting('LLM_MODEL'),BUCKET:bucket,
+    const response=await worker.fetch(new Request(url,{method:req.method,headers,signal:connection.signal,...(body.length?{body}: {})}),{OPENROUTER_API_KEY:url.pathname.startsWith('/api/oracle/')?await oracleSetting('OPENROUTER_API_KEY'):undefined,LLM_MODEL:await oracleSetting('LLM_MODEL'),BUCKET:bucket,
       readEventPlan:(account,event)=>readEventPlan(path.join(root,'private/event-plans'),data,account,event)});
     res.writeHead(response.status,{...Object.fromEntries(response.headers),'Set-Cookie':sessionCookie});
     if(response.headers.get('Content-Type')?.startsWith('application/x-ndjson'))res.flushHeaders();

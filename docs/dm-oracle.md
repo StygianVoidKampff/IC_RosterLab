@@ -4,7 +4,7 @@ DM Oracle answers questions about Idle Champions squads, upgrades and events. Se
 
 ## Configure OpenRouter
 
-In the Windows dashboard, open **Settings → Connections → DM Oracle · OpenRouter connection** and save an OpenRouter API key. You can also set the key in the shell that launches the server or add it to the ignored root `.env.local` file.
+Open the Settings gear and use the optional DM Oracle connection panel. Keys saved there are encrypted in local storage. Existing environment-variable or ignored environment-file configurations remain supported.
 
 ```dotenv
 OPENROUTER_API_KEY=your-openrouter-key

@@ -3,6 +3,8 @@ services:
     build: .
     image: ic-rosterlab:local
     restart: unless-stopped
+    mem_limit: 400m
+    memswap_limit: 400m
     ports:
       - "127.0.0.1:4176:4176"
     volumes:
