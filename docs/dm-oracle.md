@@ -1,6 +1,6 @@
-﻿# DM Oracle
+# DM Oracle
 
-DM Oracle answers questions about Idle Champions squads, upgrades and events. Select the floating **DM Oracle** eye at the bottom right to open the docked chat. Use **Minimize** to keep a compact bar while you work. Press Enter to send or Shift+Enter for a line break. The local server shares one conversation across tabs and workspace selections. It keeps up to 60 completed exchanges in memory until restart, and uses the six most recent messages for follow-ups. Each request uses the current dashboard selection.
+DM Oracle answers questions about Idle Champions squads, upgrades and events. Select the floating **DM Oracle** eye at the bottom right to open the docked chat. Use the **right arrow** to collapse the chat back to its floating eye. Press Enter to send or Shift+Enter for a line break. The local server shares a separate conversation per game account across tabs and workspace selections. It keeps up to 60 completed exchanges in memory until restart, and uses the six most recent messages for follow-ups. Each request uses the current dashboard selection.
 
 ## Configure OpenRouter
 
@@ -17,7 +17,7 @@ For the owner-private hosted Worker, set `OPENROUTER_API_KEY` as a runtime secre
 
 ## Planning the selected event
 
-Ask **Plan the current event** or use the shortcut in the chat. Oracle receives the selected event's candidates, cached champion stats and abilities, account ownership and gear, and the Event Picks markings. It reviews the assigned picks, suggests swaps to test in saved squads, and compares known strict eligibility coverage. With no picks assigned, it suggests who to choose and explains the tradeoffs. **Legendary Development** and **Blacksmithing** prepare investment questions with owned gear and saved squad context. The latest local draft markings can be used before autosave finishes.
+Ask **Plan the current event** or enable the **Event planning** context hint. Oracle receives the selected event's candidates, cached champion stats and abilities, account ownership and gear, and the Event Picks markings. It reviews assigned picks and development opportunities, compares alternative event selections and strict eligibility coverage, and uses saved squad fit as supporting evidence. Follow-ups about boosting a champion stay focused on spending an event pick unless a lineup swap is explicitly requested. With no picks assigned, it suggests who to choose and explains the tradeoffs. **Event planning**, **Legendary development** and **Blacksmithing** are toggled context hints. They preserve the typed question, remain selected across follow-ups, and do not send requests until Send is pressed. Investment hints include owned gear and squad context. The latest local draft markings can be used before autosave finishes.
 
 The question, recent chat, selected squad and account summary are sent in one streaming request. Replies appear as OpenRouter generates them. The app asks for concise answers and prefers low-latency routing, though timing still varies by model and upstream provider. Refresh the dashboard's data sources for up-to-date roster and champion reference facts. The legacy journal editor remains paused.
 
@@ -60,3 +60,5 @@ Platinum purchases are real-money decisions: compare actual cash cost, regional
 and platform pricing when known, the opportunity cost of an existing balance,
 alternative uses, and the best no-purchase plan. A useful champion upgrade or a
 Platinum Buy marking alone is never sufficient evidence that spending is worth it.
+
+Event pick numbers are distinct from champion bench seats: 0 is the included new champion, 1–4 are free, 5 requires the supporter Boon unlock, and 6 onward are optional Platinum Buy picks. Candidate Pick is a shortlist rather than an assigned slot. Current saved lineups take precedence over earlier assistant statements, and higher item level alone is not proof of a damage upgrade.

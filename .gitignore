@@ -16,3 +16,5 @@ sources/
 .openai/
 /dashboard/dist/data.json
 /dashboard/dist/server/
+
+/runtime-data/

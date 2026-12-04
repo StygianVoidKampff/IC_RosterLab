@@ -2,14 +2,14 @@ import {SUPPORTER_FLEX} from './event-mechanics.mjs';
 import {currentFormations,teamView,latestSnapshot,TEAM_ORDER} from './domain.mjs';
 import {variantRuleSet,evaluateVariant,findEventChampion,squadEligibility} from './variant-eligibility.mjs';
 
-export const EVENT_MARKINGS=['Unplanned','New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh'];
+export const EVENT_MARKINGS=['Unplanned','New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Candidate Pick','Future','Parked','Meh'];
 export const EVENT_PICK_SLOTS=[...[1,2,3,4].map(number=>({number,marking:`Slot ${number}`,flag:'Free',kind:'free'})),{number:5,marking:'Flex Slot',flag:'Flex',kind:'flex'},{number:6,marking:'Platinum Buy',flag:'Platinum',kind:'platinum',optional:true}];
 export const isEventPick=marking=>EVENT_PICK_SLOTS.some(slot=>slot.marking===marking);
 export const isUniqueEventPick=marking=>isEventPick(marking)&&marking!=='Platinum Buy';
 export const eventMarkingLabel=marking=>/^Slot [1-4]$/.test(marking)?marking.replace('Slot ','Free pick '):marking==='Flex Slot'?`Flex pick (${SUPPORTER_FLEX.total_boon_xp} Boon XP)`:marking==='Platinum Buy'?'Platinum Buy pick':marking;
 const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export const eventChampionKey=champion=>({tanthalashalfelven:'tanis',talinuran:'talin',barrowinundurr:'barrowin',gazricknomrad:'gazrick'}[fold(champion.name)]??fold(champion.name));
-const EVENT_PICK_ORDER=['New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Future','Parked','Meh','Unplanned'];
+const EVENT_PICK_ORDER=['New Champ','Slot 1','Slot 2','Slot 3','Slot 4','Flex Slot','Platinum Buy','Candidate Pick','Future','Parked','Meh','Unplanned'];
 export function sortEventPicks(champions,decisions){
   const rank=champion=>{const index=EVENT_PICK_ORDER.indexOf(decisions[eventChampionKey(champion)]?.marking??'Unplanned');return index<0?EVENT_PICK_ORDER.length:index;};
   return [...champions].sort((a,b)=>rank(a)-rank(b));
@@ -17,6 +17,13 @@ export function sortEventPicks(champions,decisions){
 export const eventEdition=event=>`${fold(event.name)}-${String(event.start).slice(0,4)}`;
 export const emptyEventPlan=(accountId,event)=>({schema_version:1,account_id:accountId,event_id:event.id,edition:eventEdition(event),revision:0,updated_at:null,decisions:{}});
 export function eventPlanSlots(event,decisions,includePlatinum=false){
+  const newlyReleased=event.champions.filter(c=>/^new(?: champion)?$/i.test(c.role??''));
+  const featured=event.champions.filter(c=>/^featured$/i.test(c.role??''));
+  const defaults=newlyReleased.length?newlyReleased:featured;
+  const defaultChampion=defaults.length===1?defaults[0]:null;
+  const marked=event.champions.filter(c=>decisions[eventChampionKey(c)]?.marking==='New Champ');
+  const champion=defaultChampion??(marked.length===1?marked[0]:null);
+  const newSlot={number:0,marking:'New Champ',flag:'New',kind:'new',fixed:!!defaultChampion,key:champion?eventChampionKey(champion):null,champion,assignment_count:champion?1:0};
   const slots=EVENT_PICK_SLOTS.filter(slot=>!slot.optional).map(slot=>{
     const keys=Object.keys(decisions).filter(key=>decisions[key].marking===slot.marking),key=keys[0];
     return {...slot,key,champion:event.champions.find(c=>eventChampionKey(c)===key)??null,assignment_count:keys.length};
@@ -24,7 +31,7 @@ export function eventPlanSlots(event,decisions,includePlatinum=false){
   const platinum=Object.keys(decisions).filter(key=>decisions[key].marking==='Platinum Buy');
   for(const [index,key] of platinum.entries())slots.push({...EVENT_PICK_SLOTS[5],number:6+index,key,champion:event.champions.find(c=>eventChampionKey(c)===key)??null,assignment_count:1});
   if(includePlatinum)slots.push({...EVENT_PICK_SLOTS[5],number:6+platinum.length,key:null,champion:null,assignment_count:0});
-  return slots;
+  return [newSlot,...slots];
 }
 export function markEventChampion(decisions,key,marking){
   const next=structuredClone(decisions),old=next[key]?.marking??'Unplanned';

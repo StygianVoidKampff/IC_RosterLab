@@ -11,7 +11,7 @@ import {createWorker} from '../worker/index.mjs';
 import {saveFormationVersion,saveFormationBenchmark} from '../local/formation-store.mjs';
 import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
-import {archiveGameSync} from '../local/sync-archive.mjs';
+import {protectLocalText,unprotectLocalText,archiveGameSync} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 import {createChestCodeService} from '../local/chest-code-service.mjs';
@@ -51,7 +51,7 @@ const forwardedHost=inCodespaces?`${codespaceName}-${port}.${forwardingDomain}`:
 const forwardedOrigin=forwardedHost?`https://${forwardedHost}`:null;
 const token=crypto.randomBytes(32).toString('hex');
 const sessionCookie=`ic_local=${token}; HttpOnly; SameSite=Strict; Path=/${inCodespaces?'; Secure':''}`;
-const vaultFile=path.join(privateDir,'game-connections.json'),envFile=path.join(root,'.env.local');
+const vaultFile=path.join(privateDir,'game-connections.json'),envFile=process.env.IC_ROSTER_ENV_FILE??path.join(root,'.env.local');
 function oracleSetting(name){
   const text=fs.existsSync(envFile)?fs.readFileSync(envFile,'utf8'):'';
   const line=text.split(/\r?\n/).find(l=>l.startsWith(name+'='));
@@ -69,9 +69,9 @@ const syncEvents=createEventSync(bucket,data.champions);
 function send(res,status,value,type='application/json'){res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Set-Cookie':sessionCookie});res.end(type.startsWith('application/json')?JSON.stringify(value):value);}
 function gameStatus(){const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};return data.accounts.map(a=>({id:a.id,label:a.label,platform:a.platform,last_synced_at:a.last_synced_at,connected:!!v[a.id]}));}
 async function gameCredentials(accountId){
-  if(process.platform!=='win32')throw Error('Saved game connections require Windows.');
   const vault=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};
   if(!vault[accountId])throw Error('Save credentials for the selected account first.');
+  if(process.platform!=='win32'||vault[accountId].startsWith('aesgcm:v1:'))return JSON.parse(await unprotectLocalText(vault[accountId]));
   return new Promise((resolve,reject)=>{
     const script="$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString $v; $p=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s); try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }";
     const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,stdio:['pipe','pipe','pipe']});
@@ -85,13 +85,13 @@ const rosterSyncs=new Map();
 const chestCodes=createChestCodeService(path.join(root,'private/chest-codes'),{
   accountExists:id=>data.accounts.some(a=>a.id===id),
   sessionFor:async accountId=>{
-    if(inCodespaces||process.platform!=='win32')throw Object.assign(Error('Code redemption currently requires the local Windows app.'),{status:400});
+    if(inCodespaces)throw Object.assign(Error('Code redemption currently requires the local Windows app.'),{status:400});
     if(rosterSyncs.has(accountId))throw Object.assign(Error('Wait for this account’s roster sync to finish.'),{status:409});
     return createRedemptionSession(await gameCredentials(accountId),{archive:response=>archiveGameSync(path.join(root,'private/sync-archive'),accountId,{kind:'chest_code_operation',...response})});
   }
 });
 async function protectGameCredentials(value){
-  if(process.platform!=='win32')throw Error('Local game credential storage currently requires Windows protection.');
+  if(process.platform!=='win32')return protectLocalText(JSON.stringify(value));
   return new Promise((resolve,reject)=>{const child=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',"$v=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString -String $v -AsPlainText -Force; ConvertFrom-SecureString -SecureString $s"],{windowsHide:true,stdio:['pipe','pipe','pipe']});let encrypted='';child.stdout.on('data',c=>encrypted+=c);child.stderr.resume();child.on('error',()=>reject(Error('Windows credential protection unavailable.')));child.on('close',code=>code===0&&encrypted.trim()?resolve(encrypted.trim()):reject(Error('Could not protect local credentials.')));child.stdin.end(JSON.stringify(value));});
 }
 function updateSavedData(project){
@@ -117,7 +117,7 @@ const dailyRefresh=createDailyRefresh(path.join(privateDir,'daily-refresh.json')
   [includeSpoilers?'events:previews':'events:published']:()=>syncEvents({includeSpoilers}),
   champions:async()=>{const result=await loadChampionReference(bucket,{force});if(result.stale)throw Error('Champion reference unavailable.');},
   codes:()=>chestCodes.discover(),
-  ...Object.fromEntries((!inCodespaces&&process.platform==='win32'?gameStatus().filter(a=>a.connected):[]).map(account=>['roster:'+account.id,()=>syncAccountRoster(account.id)]))
+  ...Object.fromEntries((!inCodespaces?gameStatus().filter(a=>a.connected):[]).map(account=>['roster:'+account.id,()=>syncAccountRoster(account.id)]))
 })});
 function refreshInBackground(){void dailyRefresh.run().catch(()=>console.error('Daily refresh could not complete. Saved data retained.'));}
 const dailyTimer=setInterval(refreshInBackground,15*60*1000);dailyTimer.unref();
@@ -162,7 +162,7 @@ async function handleRequest(req,res){
       send(res,200,{...result,events:await savedEvents(bucket)});return;
     }
     if(url.pathname==='/api/local/chest-codes'&&req.method==='GET'){
-      try{const accountId=url.searchParams.get('account_id');send(res,200,{...await chestCodes.view(accountId),connected:!!gameStatus().find(a=>a.id===accountId)?.connected,local_redemption:!inCodespaces&&process.platform==='win32'});}
+      try{const accountId=url.searchParams.get('account_id');send(res,200,{...await chestCodes.view(accountId),connected:!!gameStatus().find(a=>a.id===accountId)?.connected,local_redemption:!inCodespaces});}
       catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not read the protected code history.'});}return;
     }
     if(url.pathname.startsWith('/api/local/chest-codes/')&&req.method==='POST'){
@@ -254,7 +254,7 @@ async function handleRequest(req,res){
     else res.end();
   }catch(error){const allowed=['Enter a valid API key.','Unknown account.','Enter the account userId and hash.','Unknown connection type.','Windows credential protection unavailable.','Could not protect local credentials.','Local game credential storage currently requires Windows protection.'];send(res,400,{error:allowed.includes(error.message)?error.message:'Local request failed. Check the entered values.'});}
 }
-http.createServer(handleRequest).listen(port,'127.0.0.1',()=>{
+http.createServer(handleRequest).listen(port,process.env.IC_ROSTER_BIND_ADDRESS??'127.0.0.1',()=>{
   console.log(`IC Roster Lab: ${forwardedOrigin??localOrigin}`);
   refreshInBackground();
   if(inCodespaces)console.log('Open port 4176 from the Ports tab and keep its visibility Private.');

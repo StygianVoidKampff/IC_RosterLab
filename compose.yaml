@@ -1,0 +1,9 @@
+services:
+  rosterlab:
+    build: .
+    image: ic-rosterlab:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4176:4176"
+    volumes:
+      - "${IC_ROSTER_DATA_DIR:-./runtime-data}:/app/private"

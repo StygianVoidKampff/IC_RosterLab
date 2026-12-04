@@ -15,6 +15,19 @@ test('Published plan schema and UI use identical markings',()=>{
   assert.deepEqual(schema.properties.decisions.additionalProperties.properties.marking.enum,EVENT_MARKINGS);
 });
 
+test('Multiple Candidate Picks persist without occupying assigned event slots',()=>store(dir=>{
+  const next=input();
+  next.decisions.warduke.marking='Candidate Pick';
+  next.decisions.tanis={marking:'Candidate Pick',note:'Compare next',variants:{}};
+  saveEventPlan(dir,project,event,next);
+  const saved=readEventPlan(dir,project,'steam',event);
+  assert.equal(saved.decisions.warduke.marking,'Candidate Pick');
+  assert.equal(saved.decisions.tanis.marking,'Candidate Pick');
+  assert.deepEqual(saved.decisions.warduke.variants,decision().variants);
+  assert.ok(eventPlanSlots(event,saved.decisions).every(slot=>!slot.champion));
+  assert.deepEqual(readEventPlan(dir,project,'epic',event).decisions,{});
+}));
+
 test('Event decisions persist by account and edition, including preview promotion and separate years',()=>store(dir=>{
   const original=structuredClone(project),saved=saveEventPlan(dir,project,event,input());
   assert.equal(saved.revision,1);assert.deepEqual(readEventPlan(dir,project,'steam',event),saved);
@@ -38,9 +51,23 @@ test('Fast markings swap numbered slots while retaining notes and pinned variant
   assert.equal(swapped.tanis.marking,'Slot 1');assert.equal(swapped.tanis.note,'Keep note');assert.equal(swapped.warduke.variants[2].formation_instance_id,'steam-v1');
   const replaced=markEventChampion(swapped,'new','Slot 2');assert.equal(replaced.warduke.marking,'Unplanned');assert.equal(before.warduke.marking,'Slot 1');
 });
+test('Slot zero derives the included new champion without changing saved picks',()=>{
+  const decisions={warduke:decision()};
+  for(const role of ['new','Featured']){
+    const release={...event,champions:[...event.champions,{name:'New Hero',role}]};
+    const before=structuredClone(decisions),slots=eventPlanSlots(release,decisions);
+    assert.equal(slots[0].number,0);assert.equal(slots[0].champion.name,'New Hero');assert.equal(slots[0].fixed,true);
+    assert.equal(slots[1].champion.name,'Warduke');assert.deepEqual(decisions,before);
+  }
+  assert.equal(eventPlanSlots(event,{tanis:{marking:'New Champ'}})[0].champion.name,'Tanthalas Half-Elven');
+  assert.equal(eventPlanSlots(event,{})[0].champion,null);
+  const ambiguous={...event,champions:event.champions.map(c=>({...c,role:'Featured'}))};
+  assert.equal(eventPlanSlots(ambiguous,{})[0].champion,null);
+});
+
 test('Free and Flex picks are unique while Platinum Buy markings are unlimited',()=>store(dir=>{
-  assert.deepEqual(eventPlanSlots(event,{}).map(s=>[s.number,s.flag]),[[1,'Free'],[2,'Free'],[3,'Free'],[4,'Free'],[5,'Flex']]);
-  assert.equal(eventPlanSlots(event,{},true).length,6);
+  assert.deepEqual(eventPlanSlots(event,{}).map(s=>[s.number,s.flag]),[[0,'New'],[1,'Free'],[2,'Free'],[3,'Free'],[4,'Free'],[5,'Flex']]);
+  assert.equal(eventPlanSlots(event,{},true).length,7);
   const before={warduke:decision(),tanis:{marking:'Flex Slot',note:'XP target',variants:{}}};
   const swapped=markEventChampion(before,'warduke','Flex Slot');
   assert.equal(swapped.tanis.marking,'Slot 1');assert.equal(swapped.tanis.note,'XP target');assert.ok(swapped.warduke.variants[2]);

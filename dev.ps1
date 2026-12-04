@@ -4,7 +4,8 @@ Local development command runner for IC Roster Lab.
 
 .DESCRIPTION
 Supports:
-  stack-up   Prepare private/project.json, export data, install/build UI if needed, and start the local server.
+  stack-up   Start the deployment container in the background.
+  local-up   Prepare/build and run the development server in the foreground.
   build      Export dashboard data and build the dashboard UI bundle.
   test       Run Python and Node.js test suites.
   help       Show this help message.
@@ -21,6 +22,7 @@ param(
     [string]$Command = "help",
 
     [switch]$Install,
+    [switch]$Build,
     [switch]$NoBuild
 )
 
@@ -32,15 +34,54 @@ function Show-Usage {
 Usage: .\dev <command> [options]
 
 Commands:
-  stack-up   Ensure private/project.json exists, export data, build UI, and start the local server
+  up / stop / down / restart / status / logs   Control the deployment container
+  container-build Build the deployment image
+  stack-up   Start the deployment container on port 4176 (-Install rebuilds the image)
+  stack-down Stop/remove the container; preserve data
+  stack-status Show container status
+  stack-logs Show recent container logs
+  stack-restart Restart the container/app
+  local-up   Build and start the development server in the foreground
   build      Export validated dashboard data and build the dashboard UI
   test       Run Python (unittest) and dashboard (node --test) test suites
   help       Show this help message
 
 Options for stack-up:
-  -Install   Run 'npm --prefix dashboard install' even if dashboard/node_modules exists
-  -NoBuild   Skip 'npm --prefix dashboard run build:ui'
+  -Build     Rebuild the deployment image (also supported by up)
+  -Install   Rebuild the deployment image
+  -NoBuild   Require an existing deployment image
+
+Options for local-up:
+  -Install   Reinstall dashboard dependencies
+  -NoBuild   Skip rebuilding the development UI
 "@
+}
+
+function Invoke-Container {
+    param([string]$Action)
+    if(($Build -or $Install) -and $NoBuild){throw 'Choose either -Build/-Install or -NoBuild.'}
+    $dockerDir=Join-Path $env:ProgramFiles 'Docker/Docker/resources/bin'
+    if(Test-Path (Join-Path $dockerDir 'docker.exe')){$env:PATH="$dockerDir;$env:PATH"}
+    if(-not(Get-Command docker -ErrorAction SilentlyContinue)){throw 'Docker Desktop is not installed or docker is not on PATH.'}
+    & docker info --format '{{.ServerVersion}}' *> $null
+    if($LASTEXITCODE -ne 0){throw 'Docker engine is unavailable. Start Docker Desktop and try again.'}
+    $arguments=@('compose')
+    switch($Action){
+        'up' {
+            $arguments+=@('up','-d','--wait','--wait-timeout','90')
+            if($Build -or $Install){$arguments+='--build'}
+            if($NoBuild){$arguments+='--no-build'}
+        }
+        'down' {$arguments+='down'}
+        'stop' {$arguments+='stop'}
+        'restart' {$arguments+=@('restart','rosterlab')}
+        'status' {$arguments+='ps'}
+        'logs' {$arguments+=@('logs','--tail','100','rosterlab')}
+        'build' {$arguments+='build'}
+    }
+    & docker @arguments
+    if($LASTEXITCODE -ne 0){throw "Container command failed (exit $LASTEXITCODE)."}
+    if($Action -in @('up','restart')){Write-Host 'IC Roster Lab: http://127.0.0.1:4176/'}
 }
 
 function Resolve-Executable {
@@ -144,6 +185,21 @@ Push-Location $RepoRoot
 try {
     switch ($Command.ToLowerInvariant()) {
         "stack-up" {
+            Invoke-Container up
+        }
+        "up" { Invoke-Container up }
+        "stop" { Invoke-Container stop }
+        "down" { Invoke-Container down }
+        "restart" { Invoke-Container restart }
+        "status" { Invoke-Container status }
+        "logs" { Invoke-Container logs }
+        "container-build" { Invoke-Container build }
+        "stack-down" { Invoke-Container down }
+        "stack-stop" { Invoke-Container stop }
+        "stack-status" { Invoke-Container status }
+        "stack-logs" { Invoke-Container logs }
+        "stack-restart" { Invoke-Container restart }
+        "local-up" {
             Invoke-ExportAndBuild -ForceInstall:$Install -SkipBuild:$NoBuild
             Invoke-Checked -FilePath "npm" -Arguments @("--prefix", "dashboard", "run", "start:local")
         }

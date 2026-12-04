@@ -1,5 +1,6 @@
 import {getSpoilersPreference,subscribeSpoilersPreference} from './feature-state.mjs';
 import {variantRestrictions} from './variant-restrictions.mjs';
+import {findEventChampion} from './variant-rules.mjs';
 
 export function defaultEventId(events,now=Date.now()){
   const dated=events.filter(event=>Number.isFinite(Date.parse(event.start)));
@@ -35,11 +36,33 @@ export function mountEventPlanner(clearTarget){
   }));
   const snapshot=document.querySelector('#event-library-data');
   let library={events:[],currentId:null},selectionExplicit=false,externalSelection=null;
+  let inspectionName=null,requirementName='';
   let targetZone=null,tierCells=[],dailyStamp=null;
   const clearButton=panel.querySelector('#planner-clear-target');
   panel.querySelector('#planner-clear-target').addEventListener('click',clearTarget);
   const activeEvent=()=>library.events.find(event=>event.id===eventSelect.value);
   const numberFormat=new Intl.NumberFormat();
+
+  function updateToggle(){
+    const open=!body.hidden;
+    const icon=documentNode('span',undefined,'brand-icon brand-icon-map');
+    icon.setAttribute('aria-hidden','true');
+    const label=documentNode('span',requirementName||'Variant targets','variant-map-label');
+    toggle.replaceChildren(icon,label);
+    toggle.setAttribute('aria-label',`${open?'Collapse':'Expand'} variant targets${requirementName?' for '+requirementName:''}`);
+    toggle.title=`${open?'Collapse':'Expand'} event variant requirements. Select or hover a zone on the target scale to preview the highest reachable tier for V1, V2 and V3. Tier targets do not confirm lineup eligibility.`;
+    if(!open){
+      const summary=documentNode('span',undefined,'variant-tier-summary');
+      for(const variant of [1,2,3]){
+        const highest=targetZone===null?0:Math.max(0,...tierCells.filter(cell=>cell.variant===variant&&cell.zone<=targetZone).map(cell=>cell.tier));
+        const entry=documentNode('span',undefined,'variant-tier-entry');
+        entry.append(documentNode('span','V'+variant),documentNode('strong',highest?'T'+highest:'—'));
+        entry.title=targetZone===null?'Select a target zone to preview tiers':highest?`Variant ${variant}: through Tier ${highest} at Zone ${numberFormat.format(targetZone)}`:`Variant ${variant}: no tier reached at this target`;
+        summary.append(entry);
+      }
+      toggle.append(summary);
+    }
+  }
 
   function highlightTargets(){
     clearButton.hidden=targetZone===null;
@@ -49,6 +72,7 @@ export function mountEventPlanner(clearTarget){
       cell.classList.toggle('meets-target',covered);
       mark.hidden=!covered;
     }
+    updateToggle();
   }
   document.addEventListener('roster:target-zone',event=>{
     if(targetZone===event.detail)return;
@@ -93,8 +117,8 @@ export function mountEventPlanner(clearTarget){
   });
   function setExpanded(open){
     toggle.setAttribute('aria-expanded',String(open));
-    toggle.textContent=open?'▾ Variant targets':'▸ Variant targets';
     body.hidden=!open;
+    updateToggle();
     if(!open)closeRules();
   }
   toggle.addEventListener('click',()=>setExpanded(body.hidden));
@@ -159,20 +183,25 @@ export function mountEventPlanner(clearTarget){
 
   function renderVariants(){
     const event=activeEvent();
-    const champion=event?.champions.find(row=>row.name===championSelect.value);
+    const relatedEvents=[event,...library.events.filter(e=>e!==event&&(spoilers.checked||!e.isSpoiler))].filter(Boolean);
+    const related=inspectionName?relatedEvents.find(e=>findEventChampion(e.champions,inspectionName)):event;
+    const champion=inspectionName?findEventChampion(related?.champions??[],inspectionName):event?.champions.find(row=>row.name===championSelect.value);
     closeRules();
     content.replaceChildren();
     tierCells=[];
+    panel.hidden=!champion;
     if(!champion)return;
+    requirementName=champion.name;
+    panel.setAttribute('aria-label',champion.name+' event variant requirements');
 
     const table=documentNode('table',undefined,'planner-table');
     const head=table.createTHead().insertRow();
     for(const label of ['Variant','Required','Alignment','Role','Other restrictions','Tier 1','Tier 2','Tier 3','Tier 4']){
       const cell=documentNode('th',label);cell.scope='col';head.append(cell);
     }
-    const body=table.createTBody();
+    const tableBody=table.createTBody();
     for(const variant of [1,2,3]){
-      const row=body.insertRow(),record=champion.variants.find(item=>item.number===variant);
+      const row=tableBody.insertRow(),record=champion.variants?.find(item=>item.number===variant);
       const label=documentNode('th',undefined,'planner-variant');
       label.append(documentNode('span',`V${variant} ${record?.name??'Name unavailable'}`));
       label.scope='row';
@@ -188,7 +217,7 @@ export function mountEventPlanner(clearTarget){
         mark.title='Within target zone';
         zoneLabel.append(mark);
         cell.append(zoneLabel,documentNode('small',zone===target.zone?target.dps+' DPS':'DPS estimate unavailable'));
-        tierCells.push({cell,zone,mark});
+        tierCells.push({cell,zone,mark,variant,tier:target.tier});
       }
     }
 
@@ -269,8 +298,16 @@ export function mountEventPlanner(clearTarget){
     if(enabled&&!snapshot)void loadLibrary('POST',true);
   });
   document.addEventListener('roster:event-selected',event=>{
+    inspectionName=null;
     externalSelection=event.detail;selectionExplicit=true;spoilers.checked=event.detail.spoilers;
     fillEvents(library);
+  });
+  document.addEventListener('roster:champion-selected',event=>{
+    inspectionName=event.detail.name;
+    renderVariants();
+  });
+  document.addEventListener('roster:requirements-context',event=>{
+    if(event.detail.mode!=='champions'){inspectionName=null;renderVariants();}
   });
   document.addEventListener('roster:events-updated',event=>fillEvents(event.detail));
   spoilers.addEventListener('change',()=>{

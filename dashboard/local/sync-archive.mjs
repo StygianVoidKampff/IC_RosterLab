@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 
 function component(value){
@@ -20,8 +21,26 @@ function windowsProtection(value,decrypt=false){
     child.stdin.on('error',()=>{});child.stdin.end(value);
   });
 }
-export const protectLocalText=async text=>windowsProtection(Buffer.from(text,'utf8').toString('base64'));
-export const unprotectLocalText=async text=>Buffer.from(await windowsProtection(text,true),'base64').toString('utf8');
+export function createPortableProtection(directory){
+  const keyFile=path.join(directory,'vault.key');
+  function key(){
+    fs.mkdirSync(directory,{recursive:true});
+    try{fs.writeFileSync(keyFile,crypto.randomBytes(32),{flag:'wx',mode:0o600});}catch(error){if(error.code!=='EEXIST')throw error;}
+    const value=fs.readFileSync(keyFile);if(value.length!==32)throw Error('Invalid vault key.');return value;
+  }
+  return {
+    async protect(text){const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key(),iv);const body=Buffer.concat([cipher.update(text,'utf8'),cipher.final()]);return 'aesgcm:v1:'+Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64');},
+    async unprotect(text){
+      if(!text.startsWith('aesgcm:v1:'))throw Error('Windows-protected data must be migrated on its original Windows host.');
+      const body=Buffer.from(text.slice(10),'base64');if(body.length<28)throw Error('Invalid vault data.');
+      const decipher=crypto.createDecipheriv('aes-256-gcm',key(),body.subarray(0,12));decipher.setAuthTag(body.subarray(12,28));return Buffer.concat([decipher.update(body.subarray(28)),decipher.final()]).toString('utf8');
+    }
+  };
+}
+const portable=createPortableProtection(fileURLToPath(new URL('../../private/local-store',import.meta.url)));
+export const protectLocalText=async text=>process.platform==='win32'?windowsProtection(Buffer.from(text,'utf8').toString('base64')):portable.protect(text);
+export const unprotectLocalText=async text=>text.startsWith('aesgcm:v1:')?portable.unprotect(text):Buffer.from(await windowsProtection(text,true),'base64').toString('utf8');
+
 
 export async function archiveGameSync(directory,accountId,response,{encrypt=protectLocalText,now=Date.now}={}){
   const id=crypto.randomUUID(),account=component(accountId);
