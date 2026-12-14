@@ -40,7 +40,7 @@ export function captureEventJournal(dir,project,event,plan,input,{now=Date.now}=
   if(input.kind==='baseline'&&journal.baseline)reject('The baseline is already captured and cannot be replaced.',409);
   if(input.kind==='after'&&!journal.baseline)reject('Capture a baseline first.');
   if(input.kind==='after'&&Object.hasOwn(input,'snapshot_id'))reject('After-captures use the latest saved roster sync.');
-  if(input.kind==='after'&&journal.after.length>=50)reject('This event already has 50 after-captures.');
+  if(input.kind==='after'&&journal.after.length)reject('This event journal has ended and cannot record another ending.',409);
   const snapshot=input.kind==='baseline'&&input.snapshot_id?project.snapshots.find(s=>s.id===input.snapshot_id&&s.account_id===input.account_id):latestSnapshot(project,input.account_id);
   if(!snapshot)reject('Sync this account before capturing its journal.');
   const previous=journal.after.at(-1)??journal.baseline;

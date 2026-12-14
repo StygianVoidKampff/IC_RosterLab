@@ -30,6 +30,32 @@ test('Incomplete and ambiguous game data is rejected before saving',()=>{
   const empty=sample();empty.details.heroes=[];assert.throws(()=>normalizeGameAccount(project,'steam',empty),/empty owned roster/);
 });
 
+test('Account-visible unowned champions are catalog choices without invented ownership or gear',()=>{
+  const input=sample();input.details.heroes.push({hero_id:12345,owned:'0'});
+  input.definitions.hero_defines.push({id:12345,name:'Future support',seat_id:6});
+  const result=normalizeGameAccount(project,'steam',input);
+  assert.equal(result.project.champions.find(c=>c.id===12345).seat,6);
+  const state=result.snapshot.champions.find(c=>c.id===12345);assert.equal(state.owned,false);assert.deepEqual(state.gear,[]);
+});
+
+test('First real sync removes only marked demo data and preserves player-created squads and notes',()=>{
+  const original=structuredClone(project),input=sample(),old=hero.id;
+  input.details.heroes=[{hero_id:1,owned:'1'}];input.details.loot.forEach(g=>g.hero_id=1);
+  input.details.legendary_details.legendary_items={1:input.details.legendary_details.legendary_items[old]};
+  input.definitions.hero_defines=[{id:1,name:'Real champion',seat_id:1}];
+  const custom={...structuredClone(original.formation_instances[0]),id:'custom',name:'My squad',user_notes:'Keep these notes'};original.formation_instances.push(custom);
+  const result=normalizeGameAccount(original,'steam',input);
+  assert.equal(result.project.demo_seed,undefined);
+  assert.ok(result.project.champions.every(c=>!project.demo_seed.champion_ids.includes(c.id)));
+  assert.ok(result.project.snapshots.every(s=>!project.demo_seed.snapshot_ids.includes(s.id)));
+  assert.equal(result.project.formation_instances.find(f=>f.id==='custom').user_notes,'Keep these notes');
+  assert.deepEqual(result.project.formation_instances.find(f=>f.id==='custom').recipe.choice_groups,[]);
+  assert.equal(result.project.formation_instances.length,original.formation_instances.length);
+  assert.equal(result.project.champions.find(c=>c.id===1).name,'Real champion');
+  assert.ok(original.demo_seed);assert.equal(original.champions[0].name,'Demo striker');
+  const bad=structuredClone(input);bad.definitions.hero_defines=[];assert.throws(()=>normalizeGameAccount(original,'steam',bad));assert.ok(original.demo_seed);
+});
+
 test('Newly unlocked champions may have no gear or partial gear without invented item levels',()=>{
   const fresh=structuredClone(project);
   for(const snapshot of fresh.snapshots.filter(s=>s.account_id==='steam')){

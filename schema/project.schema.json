@@ -78,6 +78,50 @@
       "items": {
         "$ref": "#/$defs/workflow"
       }
+    },
+    "demo_seed": {
+      "type": "object",
+      "properties": {
+        "champion_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "snapshot_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "account_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "formation_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "template_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "champion_ids",
+        "snapshot_ids",
+        "account_ids",
+        "formation_ids",
+        "template_ids"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -688,6 +732,12 @@
           "type": "string"
         },
         "change_note": {
+          "type": "string"
+        },
+        "user_notes": {
+          "type": "string"
+        },
+        "notes_saved_at": {
           "type": "string"
         }
       },

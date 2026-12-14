@@ -64,6 +64,21 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
   const accountHeroes=new Map(details.heroes.map(h=>[Number(h.hero_id),h]));
   const owned=new Set(details.heroes.filter(h=>Number(h.owned)===1).map(h=>integer(h.hero_id,1)));
   if(!owned.size)fail('The server returned an empty owned roster. Your saved roster is unchanged.');
+  const demo=next.demo_seed;
+  if(demo&&[...owned].some(id=>!demo.champion_ids.includes(id))){
+    const ids=new Set(demo.champion_ids),names=new Set(next.champions.filter(c=>ids.has(c.id)).map(c=>c.name));
+    next.champions=next.champions.filter(c=>!ids.has(c.id));for(const id of ids)catalog.delete(id);
+    next.snapshots=next.snapshots.filter(s=>!demo.snapshot_ids.includes(s.id));
+    for(const row of [...next.formation_templates,...next.formation_instances]){
+      row.recipe.choice_groups=row.recipe.choice_groups.map(g=>({...g,options:g.options.filter(n=>!names.has(n))})).filter(g=>g.options.length);
+      if(names.has(row.recipe.dps))row.recipe.dps=null;
+      row.recipe.role_overrides=row.recipe.role_overrides.filter(r=>!names.has(r.champion));
+      if(demo.formation_ids.includes(row.id)||demo.template_ids.includes(row.id))row.recipe.notes=[];
+    }
+    for(const a of next.accounts)if(demo.account_ids.includes(a.id)&&a.label===a.platform+' demo')a.label=a.platform;
+    for(const profile of next.profiles)if(profile.label==='Demo player')profile.label='Local player';
+    delete next.demo_seed;
+  }
   for(const id of owned){
     const def=heroes.get(id);if(!def||typeof def.name!=='string')fail('An owned champion definition is missing.');
     const seat=integer(def.seat_id,1,12);
@@ -71,6 +86,14 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
       const entry={id,name:def.english_name||def.name,seat,roles:null,portrait_url:`https://ic-img.byteglow.com/img/champions/${id}.png`,source_id:SERVER_SOURCE.id};
       next.champions.push(entry);catalog.set(id,entry);
     }else if(catalog.get(id).seat!==seat)fail('An existing champion seat changed. Review the definition before syncing.');
+  }
+  // Retain safe identities for account-visible unowned champions too, so squad
+  // planning is not restricted to the already-unlocked roster. No gear is assumed.
+  for(const [id,def] of heroes){
+    const seat=Number(def?.seat_id);
+    if(catalog.has(id)||!accountHeroes.has(id)||!Number.isInteger(id)||id<1||typeof def?.name!=='string'||!Number.isInteger(seat)||seat<1||seat>12)continue;
+    const entry={id,name:def.english_name||def.name,seat,roles:null,portrait_url:`https://ic-img.byteglow.com/img/champions/${id}.png`,source_id:SERVER_SOURCE.id};
+    next.champions.push(entry);catalog.set(id,entry);
   }
   const items=new Map();
   for(const item of details.loot){
