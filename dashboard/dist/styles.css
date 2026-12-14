@@ -609,6 +609,9 @@ lab-footer{display:block}
 .credits-trigger{font-size:11px;padding:4px 0;border:0;background:transparent;color:var(--muted)}.credits-trigger:hover{color:var(--accent);background:transparent}
 .credits-dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;box-shadow:0 24px 100px #0006}
 .credits-dialog::backdrop{background:#0008;backdrop-filter:blur(3px)}
+.settings-dropdown{position:fixed;inset:auto;margin:0;width:220px;box-sizing:border-box;padding:5px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:9px;box-shadow:0 12px 35px #0005}
+.settings-dropdown button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:10px;font-size:13px;font-weight:400}
+.settings-dropdown button:hover,.settings-dropdown button:focus-visible{background:var(--soft);color:var(--accent)}
 .credits-content{padding:24px;overflow:auto}.credits-content>header{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:22px}.credits-content>header h2{font-size:20px;font-weight:500;letter-spacing:-.4px;margin:0}.credits-content form{margin:0}.credits-content header button{border:0;background:transparent;font-size:25px;padding:0 5px;line-height:1;color:var(--muted)}
 .credits-content section{padding:0 0 18px;margin:0 0 18px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none}
 .credits-content h3{font-size:14px;font-weight:500;margin:0 0 8px}.credits-content p,.credits-content li{font-size:12px;line-height:1.75;color:var(--muted)}.credits-content p{margin:5px 0}.credits-content ul{margin:8px 0 0;padding-left:18px}.credits-content li{margin-bottom:5px}.credits-content summary{cursor:pointer;font-size:12px;color:var(--muted)}

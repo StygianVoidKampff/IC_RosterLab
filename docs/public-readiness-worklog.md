@@ -72,3 +72,10 @@ journal heading check and lifecycle status text. Ended journals use a gold check
 the tooltip retains baseline/final roster timestamps. The compact status endpoint
 now returns ended state so the indicator restores even while collapsed. Four
 journal tests and mocked browser checks for all three states passed.
+
+Credits navigation: the Settings gear dropdown now offers Settings & connections
+and Credits & licenses, replacing the footer trigger. The creator disclosure is
+followed by the project's MIT summary and GitHub link. Game/Codename attribution
+is consolidated; third-party licenses remain expanded. Mocked browser checks
+passed for both menu actions, content order, license visibility and Escape
+dismissal. No account writes or external service calls were used in validation.

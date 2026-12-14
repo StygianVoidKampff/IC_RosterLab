@@ -96,3 +96,8 @@ npm --prefix dashboard test
 Keep real account snapshots, formation benchmarks, event records, and credentials under the ignored local files and directories. Byteglow account imports use a local authorized export. See [local development](docs/local-development.md), [the data model](docs/data-model.md), and [dashboard setup](dashboard/README.md).
 
 The repository contains source and a synthetic example by StygianVoidKampff. Licensed under the [MIT License](LICENSE).
+
+Open **Credits & licenses** from the Settings gear dropdown for the creator
+disclosure, project license summary, repository link and community attributions.
+Game artwork and third-party materials retain their respective ownership and
+licenses.
