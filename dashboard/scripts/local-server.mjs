@@ -11,7 +11,7 @@ import {createWorker} from '../worker/index.mjs';
 import {saveFormationVersion,saveFormationBenchmark,createSquad,saveSquadNotes} from '../local/formation-store.mjs';
 import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
-import {protectLocalText,unprotectLocalText,archiveGameSync} from '../local/sync-archive.mjs';
+import {protectLocalText,unprotectLocalText,createSyncArchiveStore} from '../local/sync-archive.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 import {readEventJournal,captureEventJournal,journalSources} from '../local/event-journal-store.mjs';
@@ -22,6 +22,9 @@ import {createRedemptionSession} from '../local/code-redemption.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
 fs.mkdirSync(privateDir,{recursive:true});
+const syncArchives=createSyncArchiveStore(path.join(root,'private/sync-archive'),{settingsFile:path.join(root,'private/settings.json')});
+const archiveMaintenance=await syncArchives.maintain();
+if(archiveMaintenance.converted||archiveMaintenance.pruned||archiveMaintenance.failed)console.log('Sync archive maintenance:',JSON.stringify(archiveMaintenance));
 const data=JSON.parse(fs.readFileSync(path.join(root,'private/project.json'),'utf8'));
 const port=Number(process.env.IC_ROSTER_PORT??4176);
 const localHost=`127.0.0.1:${port}`;
@@ -91,7 +94,7 @@ const chestCodes=createChestCodeService(path.join(root,'private/chest-codes'),{
   sessionFor:async accountId=>{
     if(inCodespaces)throw Object.assign(Error('Code redemption currently requires the local Windows app.'),{status:400});
     if(rosterSyncs.has(accountId))throw Object.assign(Error('Wait for this account’s roster sync to finish.'),{status:409});
-    return createRedemptionSession(await gameCredentials(accountId),{archive:response=>archiveGameSync(path.join(root,'private/sync-archive'),accountId,{kind:'chest_code_operation',...response})});
+    return createRedemptionSession(await gameCredentials(accountId),{archive:response=>syncArchives.archive(accountId,{kind:'chest_code_operation',...response})});
   }
 });
 async function protectGameCredentials(value){
@@ -111,7 +114,7 @@ function syncAccountRoster(accountId){
   if(rosterSyncs.has(accountId))return rosterSyncs.get(accountId);
   const pending=(async()=>{
     const result=await readGameAccount(await gameCredentials(accountId));
-    const archive=await archiveGameSync(path.join(root,'private/sync-archive'),accountId,result);
+    const archive=await syncArchives.archive(accountId,result);
     const saved=saveGameAccount(path.join(root,'private/project.json'),accountId,{...result,archive_id:archive.sync_id});
     updateSavedData(saved.project);
     return {account_id:accountId,synced_at:saved.snapshot.provenance.gear_synced_at,owned:saved.snapshot.champions.filter(c=>c.owned).length,legendary_slots:saved.snapshot.champions.flatMap(c=>c.gear).filter(g=>g.legendary).length};
