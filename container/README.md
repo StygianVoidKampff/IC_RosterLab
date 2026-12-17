@@ -67,3 +67,11 @@ serves the dashboard with HTTP 200, and portable credential encryption round-tri
 The smoke test uses synthetic data and no external network access.
 
 On a new installation, the first-run dialog offers Demo or account setup. Settings opens in a dialog; choosing Demo leaves a Setup here hint until an account is connected. The choice is saved in the persistent data directory. Existing connected installations skip onboarding. Credentials saved through Settings are encrypted, including the optional Oracle API key. No AI subscription or key is needed for squads, syncing, event planning or the journal.
+
+Raw server archives default to unencrypted `.tar.gz`, retaining 15 roster syncs
+per account. Edit `runtime-data/settings.json` to change the limit or enable
+archive encryption. Chest history and normalized account snapshots are not
+pruned. Chest-operation diagnostics use one 5 MB `code-operations.jsonl` log per
+account, with oldest complete entries trimmed as needed. Configure the byte cap
+with `code_operations_log_max_bytes` in the same settings file. Existing raw archives migrate and are verified at startup before the
+retention limit is applied. See [sync archive storage](../docs/sync-archives.md).

@@ -1,0 +1,7 @@
+{
+  "sync_archive": {
+    "keep_syncs_per_account": 15,
+    "encrypt": false,
+    "code_operations_log_max_bytes": 5000000
+  }
+}

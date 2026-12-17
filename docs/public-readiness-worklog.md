@@ -22,7 +22,7 @@ Do not push or merge remote main without explicit permission.
   together and removing the redundant champion count.
 - Keep existing users' squads, versions, benchmarks and event evidence intact.
 
-## Feature 3: Account archive storage (next branch, confirm before starting)
+## Feature 3: Account archive storage (feature/sync-archive-retention)
 
 - Measure duplicated definitions and chest-operation responses before redesign.
 - Compress archives; consider shared content-addressed reference definitions and
@@ -30,8 +30,34 @@ Do not push or merge remote main without explicit permission.
 - Keep credentials encrypted. Offer accessible account data without secrets.
 - Raw upstream responses can contain credentials or personal fields, so plain
   exports must remove those fields rather than silently exposing them.
-- Read old encrypted archives and provide a verified migration; do not discard
-  existing history or change capture counts before a separate review.
+- The user approved migration and a 15-sync roster archive limit per account.
+  Default output is standard unencrypted tar.gz; encryption is optional in the
+  persistent settings file. Redemption-history records have no retention limit;
+  diagnostic operation logs have a separate configurable 5 MB cap per account.
+- Legacy records are verified before replacement. Normalized roster snapshots,
+  event journals and redemption history remain unchanged. Shared definition
+  deduplication is deferred; compression and retention address this feature.
+
+Initial archive validation: all 94 dashboard tests passed, including plaintext/encrypted archive
+round-trips, credential-field removal, account isolation, per-account retention,
+separate chest operations, migration failure preservation and settings edits.
+Python's standard tarfile reader and Linux tar both read the archives. An isolated
+Linux container with networking disabled verified migration and credential vault
+operation. The live migration converted 292 files, expired 3 old roster archives,
+and reported zero failures. Storage fell from 226.8 MiB to 21.9 MiB. All 260 code
+operation archives remained; the two accounts retained 15 and 14 roster archives.
+Hashes of all 13 checked project/journal/plan/redemption/credential files were
+unchanged. The persistent settings file contains the 15-sync, unencrypted default.
+
+Operation-log refinement: the user approved replacing per-operation archives with
+one compact JSON Lines log per account, capped at 5,000,000 bytes. Oldest complete
+UTF-8 entries expire; the full redemption history and roster backups do not.
+All 100 dashboard tests pass. Isolated Linux validation covered legacy encrypted
+migration and bounded logs without networking. Live migration converted all 260
+operation files into two logs totaling 67,755 bytes, retaining all 260 entries,
+with zero failures. Hashes of all 42 checked files, including every roster backup,
+were unchanged. The persistent settings file gained the log cap while preserving
+the existing roster retention and encryption values.
 
 ## GitHub container setup reviewed
 
