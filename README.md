@@ -93,7 +93,7 @@ Redeeming codes always requires an explicit action.
 - [Event planning and eligibility](docs/event-planner-design.md)
 - [Eligibility coverage and limitations](docs/variant-eligibility.md)
 - [Event development journal](docs/event-journal.md)
-- [Optional DM Oracle](docs/dm-oracle.md)
+- [Alpha DM Oracle](docs/dm-oracle.md)
 - [Release notes](docs/releases/2026.12.16.md)
 
 ## A note from the creator
