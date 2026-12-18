@@ -65,8 +65,8 @@ For convenience, Windows also has `.\dev.cmd stack-up`; Linux and macOS have
 `./dev stack-up`. See the [deployment guide](container/README.md) for the wrapper
 commands, moving installations, and container settings.
 
-Prebuilt nightly containers are also available from `main`, with no local build
-required. See [nightly installation and updates](container/README.md#prebuilt-nightly-packages).
+Prebuilt containers are also available as `latest` from `main`, with no local build
+required. See [prebuilt installation and updates](container/README.md#prebuilt-packages).
 
 ## Your data and settings
 

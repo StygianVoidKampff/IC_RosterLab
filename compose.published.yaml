@@ -1,7 +1,7 @@
-# Prebuilt nightly from main; no local build or integration branch required.
+# Prebuilt latest package from main; no local build required.
 services:
   rosterlab:
-    image: ghcr.io/stygianvoidkampff/ic_rosterlab:nightly
+    image: ghcr.io/stygianvoidkampff/ic_rosterlab:latest
     restart: unless-stopped
     mem_limit: 400m
     memswap_limit: 400m
