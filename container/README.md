@@ -76,43 +76,49 @@ account, with oldest complete entries trimmed as needed. Configure the byte cap
 with `code_operations_log_max_bytes` in the same settings file. Existing raw archives migrate and are verified at startup before the
 retention limit is applied. See [sync archive storage](../docs/sync-archives.md).
 
-## Prebuilt nightly packages
+## Prebuilt packages
 
-Nightlies are built directly from `main` every day at **09:23 UTC** (02:23 MST /
-03:23 MDT). There is no integration branch. Both the Python and dashboard tests
-must pass before the container can be published to GitHub Container Registry.
-GitHub schedules can be delayed; the schedule becomes active after the workflow
-is merged into the repository's default branch (`main`).
+`ghcr.io/stygianvoidkampff/ic_rosterlab:latest` is the single moving app channel,
+built directly from `main`. Tests must pass before publishing. It refreshes:
 
-Each successful scheduled build publishes:
+- After a push or merge to `main`.
+- When you choose **Actions > Build and Push Container > Run workflow**, selecting
+  branch **main**.
+- Every day at **09:23 UTC** (02:23 MST / 03:23 MDT).
 
-- `ghcr.io/stygianvoidkampff/ic_rosterlab:nightly` ? newest successful nightly.
-- `ghcr.io/stygianvoidkampff/ic_rosterlab:nightly-YYYYMMDD` ? UTC build date.
-- A `sha-` tag and image revision label identifying the source commit.
+These triggers all build the same application from main; the nightly schedule is
+an additional verification/rebuild, not a separate version or release channel.
+GitHub schedules can be delayed. They become active when this workflow is on the
+default branch. Manual runs on feature branches build and test without publishing.
 
-A rerun on the same UTC day can replace that day's tag. Use the image digest for
-an immutable reference. Nightlies are development snapshots, not versioned GitHub
-releases. Version releases remain manually selected `v*` tags; the schedule does
-not create commits, Git tags or releases. Existing main-push builds still publish
-`main` and `latest`; a nightly does not change those tags. Actions' **Run workflow**
-option on `main` runs tests and rebuilds its normal main/latest package.
+Version tags such as `v2026.12.16` publish a corresponding container tag when you
+choose to make a release. Version builds do not move `latest`. The workflow also
+publishes `sha-` tags and a source revision label for identifying builds. Use an
+image digest for an immutable reference; rebuilding a commit can refresh its base
+image and produce a different digest. No scheduled Git tags or GitHub releases
+are created.
 
-From the repository root, install or update the prebuilt nightly with:
+From the repository root, install or update the prebuilt app with:
 
 ```sh
-docker compose -f compose.nightly.yaml pull
-docker compose -f compose.nightly.yaml up -d --no-build
+docker compose -f compose.published.yaml pull
+docker compose -f compose.published.yaml up -d --no-build
 ```
+
+The former `compose.nightly.yaml` has been replaced by `compose.published.yaml`;
+use the commands above after updating your checkout. Previously published nightly
+tags are no longer refreshed.
 
 This uses the same port, memory limit and persistent data directory as the source
 Compose setup. Always run it from the same checkout (or use the same Compose
 project name and `IC_ROSTER_DATA_DIR`) when updating an existing installation.
-The app is not updated automatically on your machine: pulling and recreating the
-container is explicit. Back up `runtime-data/` before updating; keep your vault key
-with the backup. Image rollback does not reverse persistent data migrations.
+Pulling and recreating the container is explicit; publishing a package does not
+update your installation automatically. Back up `runtime-data/` including its
+vault key before updates. Image rollback does not reverse data migrations.
 
-For a specific nightly, replace the image tag in `compose.nightly.yaml` with, for
-example, `nightly-20261218`. The image currently targets Linux AMD64, including
-Docker Desktop on Windows; other architectures are not built by this workflow.
-The GHCR package must be public for users to pull it without signing in; its
-visibility can be configured in GitHub's package settings after publishing.
+To pin a release, replace `latest` in `compose.published.yaml` with its version tag.
+The image currently targets Linux AMD64, including Docker Desktop on Windows;
+other architectures are not built by this workflow. The GHCR package must be
+public for anonymous pulls; configure its visibility in GitHub package settings
+if needed. Find published tags under the repository's **Packages** section and
+build results under **Actions > Build and Push Container**.
