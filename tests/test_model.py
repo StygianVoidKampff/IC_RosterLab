@@ -29,6 +29,20 @@ class IsolationTests(unittest.TestCase):
     def test_duplicate_ids_rejected(self):
         p=fixture(); p['accounts'].append(deepcopy(p['accounts'][0]))
         with self.assertRaises(ValueError): validate(p)
+    def test_legendary_feats_preserve_regular_slot_limits(self):
+        p=fixture()
+        p['champions']=[dict(id=1,name='Test',seat=1,roles=None,portrait_url=None,source_id='byteglow')]
+        feats=dict(slots=4,equipped_ids=[1,2,3,4,2699],legendary_ids=[2699],owned=[dict(id=i,name=str(i),stat_bonuses=[0]*6,alignment=None) for i in [1,2,3,4,2699]])
+        p['snapshots']=[dict(id='s',account_id='steam',provenance=dict(source_id='byteglow',ownership_synced_at=None,gear_synced_at=None,legendaries_synced_at=None,imported_at='2026-12-18T00:00:00Z',import_method='test'),champions=[dict(id=1,owned=True,gear=[],empty_slots=[1,2,3,4,5,6],feats=feats)],resources=dict(scales=1234,reforge_cost=None,source_id='byteglow',observed_at=None))]
+        validate(p)
+        for invalid in [[],[2699,2699],[999]]:
+            feats['legendary_ids']=invalid
+            with self.assertRaises(ValueError): validate(p)
+        del feats['legendary_ids']
+        with self.assertRaises(ValueError): validate(p)
+        feats['equipped_ids']=[1,2,3,4]
+        validate(p)
+
     def test_snapshot_immutability(self):
         repo=Repository(fixture(),'player')
         snapshot=dict(id='s',account_id='steam',provenance=dict(source_id='byteglow',ownership_synced_at=None,gear_synced_at=None,legendaries_synced_at=None,imported_at='2026-10-30T00:00:00Z',import_method='test'),champions=[],resources=dict(scales=None,reforge_cost=None,source_id='user_report',observed_at=None))

@@ -29,3 +29,11 @@ Security boundary: only allowlisted fields are imported. Game login identifiers 
 ## Complete local sync archives
 
 Each new direct sync retains all received account fields and the requested game definitions separately from the canonical model, encrypted with Windows DPAPI under `private/sync-archive/<account_id>/<sync_id>.dpapi`. Snapshot provenance optionally links `raw_sync_id`. Unknown fields stay available for later normalization without adding arbitrary records or secrets to the strict project schema. These archives are local, excluded from Git and portable exports, and never included in Oracle context. Existing account credentials continue to use the separate Connections vault. Previous discarded response fields cannot be recovered without a fresh sync.
+
+### Legendary feats and fractional scales
+
+Champion feat inventories optionally include `legendary_ids`, a subset of owned
+feat IDs. `equipped_ids` includes all equipped feats, but only non-Legendary feats
+consume regular `slots`. Older snapshots without `legendary_ids` keep the existing
+regular-slot semantics. Game-server fractional Scales of Tiamat balances are
+truncated to whole spendable scales during import; other integer fields remain strict.

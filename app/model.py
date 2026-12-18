@@ -65,7 +65,9 @@ def validate(project):
                 equipped = feats['equipped_ids']
                 if len(feat_ids) != len(set(feat_ids)): raise ValueError('Duplicate owned feat')
                 if len(equipped) != len(set(equipped)) or not set(equipped).issubset(feat_ids): raise ValueError('Invalid equipped feat')
-                if len(equipped) > feats['slots']: raise ValueError('Too many equipped feats')
+                legendary = feats.get('legendary_ids', [])
+                if len(legendary) != len(set(legendary)) or not set(legendary).issubset(feat_ids): raise ValueError('Invalid Legendary feat')
+                if len(set(equipped) - set(legendary)) > feats['slots']: raise ValueError('Too many equipped feats')
                 if any(len(f['stat_bonuses']) != 6 for f in feats['owned']): raise ValueError('Feat needs six stat bonuses')
     return project
 
