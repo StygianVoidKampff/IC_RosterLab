@@ -1,0 +1,11 @@
+# Prebuilt nightly from main; no local build or integration branch required.
+services:
+  rosterlab:
+    image: ghcr.io/stygianvoidkampff/ic_rosterlab:nightly
+    restart: unless-stopped
+    mem_limit: 400m
+    memswap_limit: 400m
+    ports:
+      - "127.0.0.1:4176:4176"
+    volumes:
+      - "${IC_ROSTER_DATA_DIR:-./runtime-data}:/app/private"

@@ -75,3 +75,44 @@ pruned. Chest-operation diagnostics use one 5 MB `code-operations.jsonl` log per
 account, with oldest complete entries trimmed as needed. Configure the byte cap
 with `code_operations_log_max_bytes` in the same settings file. Existing raw archives migrate and are verified at startup before the
 retention limit is applied. See [sync archive storage](../docs/sync-archives.md).
+
+## Prebuilt nightly packages
+
+Nightlies are built directly from `main` every day at **09:23 UTC** (02:23 MST /
+03:23 MDT). There is no integration branch. Both the Python and dashboard tests
+must pass before the container can be published to GitHub Container Registry.
+GitHub schedules can be delayed; the schedule becomes active after the workflow
+is merged into the repository's default branch (`main`).
+
+Each successful scheduled build publishes:
+
+- `ghcr.io/stygianvoidkampff/ic_rosterlab:nightly` ? newest successful nightly.
+- `ghcr.io/stygianvoidkampff/ic_rosterlab:nightly-YYYYMMDD` ? UTC build date.
+- A `sha-` tag and image revision label identifying the source commit.
+
+A rerun on the same UTC day can replace that day's tag. Use the image digest for
+an immutable reference. Nightlies are development snapshots, not versioned GitHub
+releases. Version releases remain manually selected `v*` tags; the schedule does
+not create commits, Git tags or releases. Existing main-push builds still publish
+`main` and `latest`; a nightly does not change those tags. Actions' **Run workflow**
+option on `main` runs tests and rebuilds its normal main/latest package.
+
+From the repository root, install or update the prebuilt nightly with:
+
+```sh
+docker compose -f compose.nightly.yaml pull
+docker compose -f compose.nightly.yaml up -d --no-build
+```
+
+This uses the same port, memory limit and persistent data directory as the source
+Compose setup. Always run it from the same checkout (or use the same Compose
+project name and `IC_ROSTER_DATA_DIR`) when updating an existing installation.
+The app is not updated automatically on your machine: pulling and recreating the
+container is explicit. Back up `runtime-data/` before updating; keep your vault key
+with the backup. Image rollback does not reverse persistent data migrations.
+
+For a specific nightly, replace the image tag in `compose.nightly.yaml` with, for
+example, `nightly-20261218`. The image currently targets Linux AMD64, including
+Docker Desktop on Windows; other architectures are not built by this workflow.
+The GHCR package must be public for users to pull it without signing in; its
+visibility can be configured in GitHub's package settings after publishing.

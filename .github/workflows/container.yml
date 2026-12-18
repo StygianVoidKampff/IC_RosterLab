@@ -9,14 +9,53 @@ on:
   pull_request:
     branches:
       - main
+  schedule:
+    # 02:23 MST / 03:23 MDT. Scheduled workflows use the latest main commit.
+    - cron: '23 9 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '10'
+          package_json_file: dashboard/package.json
+
+      - name: Install dashboard dependencies
+        working-directory: dashboard
+        run: pnpm install --frozen-lockfile
+
+      - name: Test data model
+        run: python -m unittest discover -s tests
+
+      - name: Test dashboard (mocked Oracle, no paid API calls)
+        working-directory: dashboard
+        run: pnpm test
+
   container:
+    needs: test
+    permissions:
+      contents: read
+      packages: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -38,11 +77,14 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository }}
+          flavor: latest=false
           tags: |
-            type=ref,event=branch
+            type=schedule,pattern=nightly
+            type=schedule,pattern=nightly-{{date 'YYYYMMDD'}}
+            type=ref,event=branch,enable=${{ github.event_name != 'schedule' }}
             type=ref,event=tag
             type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
 
       - name: Build and push container image
         uses: docker/build-push-action@v6

@@ -65,6 +65,9 @@ For convenience, Windows also has `.\dev.cmd stack-up`; Linux and macOS have
 `./dev stack-up`. See the [deployment guide](container/README.md) for the wrapper
 commands, moving installations, and container settings.
 
+Prebuilt nightly containers are also available from `main`, with no local build
+required. See [nightly installation and updates](container/README.md#prebuilt-nightly-packages).
+
 ## Your data and settings
 
 Data stays in the local **`runtime-data/`** directory across container updates.
