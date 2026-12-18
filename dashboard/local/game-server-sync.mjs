@@ -11,6 +11,12 @@ const integer=(value,min=0,max=Number.MAX_SAFE_INTEGER)=>{
   const number=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;
   if(!Number.isSafeInteger(number)||number<min||number>max)fail('Game data contained an invalid numeric field.');return number;
 };
+// Scales may include a fractional balance; retain only whole spendable units.
+const wholeScales=value=>{
+  if(typeof value==='string'&&/^\d+(?:\.\d+)?$/.test(value))return integer(value.split('.')[0]);
+  if(typeof value==='number'&&Number.isFinite(value)&&value>=0)return integer(Math.trunc(value));
+  fail('Game data contained an invalid numeric field.');
+};
 function serverUrl(value){
   let url;try{url=new URL(value);}catch{fail('Game server discovery returned an invalid address.');}
   if(url.protocol==='http:')url.protocol='https:';
@@ -117,7 +123,8 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
     }).filter(Boolean);
     const state={id:identity.id,owned:true,gear,empty_slots:Array.from({length:6},(_,i)=>i+1).filter(slot=>!gear.some(g=>g.slot===slot))},hero=accountHeroes.get(identity.id);
     if(Array.isArray(hero.unlocked_feats)&&Array.isArray(hero.active_feats)&&hero.feat_slots!=null&&Array.isArray(definitions.hero_feat_defines)){
-      const ownedIds=[...new Set(hero.unlocked_feats.map(id=>integer(id,1)))],equippedIds=hero.active_feats.filter(id=>Number(id)>0).map(id=>integer(id,1));
+      const legendaryIds=[...new Set((hero.legendary_feats??[]).map(id=>integer(id,1)))];
+      const ownedIds=[...new Set([...hero.unlocked_feats.map(id=>integer(id,1)),...legendaryIds])],equippedIds=hero.active_feats.filter(id=>Number(id)>0).map(id=>integer(id,1));
       if(equippedIds.some(id=>!ownedIds.includes(id)))fail('An equipped feat is missing from the owned inventory. Your saved roster is unchanged.');
       state.feats={slots:integer(hero.feat_slots,0,10),equipped_ids:equippedIds,owned:ownedIds.map(id=>{
         const def=featDefs.get(id);
@@ -134,12 +141,13 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
         }
         return {id,name:String(def.name),stat_bonuses,alignment};
       })};
-      if(state.feats.equipped_ids.length>state.feats.slots)fail('The equipped feat count exceeds available slots. Your saved roster is unchanged.');
+      if(hero.legendary_feats!=null)state.feats.legendary_ids=legendaryIds;
+      if(equippedIds.filter(id=>!legendaryIds.includes(id)).length>state.feats.slots)fail('The equipped feat count exceeds available slots. Your saved roster is unchanged.');
     }
     return state;
   });
   const observed=new Date(now).toISOString();
-  const snapshot={id:crypto.randomUUID(),account_id:accountId,provenance:{source_id:SERVER_SOURCE.id,ownership_synced_at:observed,gear_synced_at:observed,legendaries_synced_at:observed,imported_at:observed,import_method:'emmotes_ic_servercalls_readonly'},champions,resources:{scales:details.stats?.multiplayer_points==null?null:integer(details.stats.multiplayer_points),reforge_cost:null,source_id:SERVER_SOURCE.id,observed_at:observed}};
+  const snapshot={id:crypto.randomUUID(),account_id:accountId,provenance:{source_id:SERVER_SOURCE.id,ownership_synced_at:observed,gear_synced_at:observed,legendaries_synced_at:observed,imported_at:observed,import_method:'emmotes_ic_servercalls_readonly'},champions,resources:{scales:details.stats?.multiplayer_points==null?null:wholeScales(details.stats.multiplayer_points),reforge_cost:null,source_id:SERVER_SOURCE.id,observed_at:observed}};
   if(archive_id)snapshot.provenance.raw_sync_id=archive_id;
   if(!next.data_sources.some(s=>s.id===SERVER_SOURCE.id))next.data_sources.push(SERVER_SOURCE);
   next.snapshots.push(snapshot);next.accounts.find(a=>a.id===accountId).last_synced_at=observed;

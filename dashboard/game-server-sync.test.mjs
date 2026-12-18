@@ -113,3 +113,40 @@ test('A sync appends atomically and keeps a private backup; rejected sync leaves
     assert.equal(saved.snapshot.account_id,'steam');
   }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
+
+test('Legendary feats do not consume regular slots and survive project validation',()=>{
+  const input=sample();
+  input.details.stats.multiplayer_points='1234.567890123';
+  Object.assign(input.details.heroes[0],{feat_slots:4,unlocked_feats:[1,2,3,4],active_feats:[1,2,3,4,2699],legendary_feats:['2699']});
+  input.definitions.hero_feat_defines=[1,2,3,4,2699].map(id=>({id,hero_id:hero.id,name:`Feat ${id}`,effects:[]}));
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'roster-feats-'));
+  const file=path.join(directory,'project.json');
+  try{
+    fs.writeFileSync(file,JSON.stringify(project));
+    const result=saveGameAccount(file,'steam',input);
+    const feats=result.snapshot.champions.find(c=>c.id===hero.id).feats;
+    assert.equal(result.snapshot.resources.scales,1234);
+    assert.equal(feats.slots,4);
+    assert.deepEqual(feats.equipped_ids,[1,2,3,4,2699]);
+    assert.deepEqual(feats.legendary_ids,[2699]);
+    assert.ok(feats.owned.some(f=>f.id===2699));
+    const saved=fs.readFileSync(file,'utf8');
+    input.details.heroes[0].legendary_feats=[];
+    input.details.heroes[0].unlocked_feats.push(2699);
+    assert.throws(()=>saveGameAccount(file,'steam',input),/exceeds available slots/);
+    assert.equal(fs.readFileSync(file,'utf8'),saved);
+  }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});
+
+test('Scales accept fractional balances without weakening other numeric validation',()=>{
+  for(const [value,expected] of [['1234.567890123',1234],[1234.567,1234],['0.99',0],['1200',1200],[null,null]]){
+    const input=sample();input.details.stats.multiplayer_points=value;
+    assert.equal(normalizeGameAccount(project,'steam',input).snapshot.resources.scales,expected);
+  }
+  for(const value of ['-1.2','NaN','Infinity','1234.extra','',-0.5,Infinity,'9007199254740992.5']){
+    const input=sample();input.details.stats.multiplayer_points=value;
+    assert.throws(()=>normalizeGameAccount(project,'steam',input),/invalid numeric/);
+  }
+  const input=sample();input.details.loot[0].enchant='12.5';
+  assert.throws(()=>normalizeGameAccount(project,'steam',input),/invalid numeric/);
+});
