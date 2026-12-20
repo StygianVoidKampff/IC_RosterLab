@@ -1081,3 +1081,7 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .lab-card-editor-alternates select{width:100%;min-width:0;max-width:100%;font-size:11px;padding:5px 3px}
 .lab-card-alternate-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
 .lab-card-alternate-chips button{font-size:10px;padding:3px 5px}
+
+/* Compact event development, matching the journal's rounded average iLvl. */
+.event-pick-levels{display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
+.event-pick-level-arrow{color:var(--accent)}

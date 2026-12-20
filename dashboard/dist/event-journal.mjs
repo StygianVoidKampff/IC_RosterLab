@@ -1,3 +1,6 @@
+import {latestSnapshot} from './domain.mjs';
+import {eventChampionKey,eventEdition} from './event-plan.mjs';
+
 export function journalProgress(journal){
   return {
     has_baseline:!!journal?.baseline,
@@ -23,4 +26,22 @@ export function eventJournalRows(journal,after,{eventOnly=true,changedOnly=false
     return {key,name:identity.name,before,after:latest,delta,beforePick,afterPick,newlyOwned,changed,isEvent:beforePicks.has(key)||afterPicks.has(key)};
   }).filter(row=>(eventOnly?row.isEvent:row.isEvent||row.before?.owned||row.after?.owned)&&(!changedOnly||row.changed))
     .sort((a,b)=>Number(b.newlyOwned)-Number(a.newlyOwned)||(b.delta??-Infinity)-(a.delta??-Infinity)||a.name.localeCompare(b.name));
+}
+
+// Account/event-scoped values for the compact selector; never infer a baseline.
+export function eventPickLevels(data,accountId,event,journal){
+  const scoped=journal?.account_id===accountId&&journal?.edition===eventEdition(event)?journal:null;
+  const before=new Map((scoped?.baseline?.champions??[]).map(c=>[c.key,c]));
+  const final=scoped?.after?.at(-1);
+  const identities=new Map(data.champions.map(c=>[c.id,c]));
+  const current=final?.champions??(latestSnapshot(data,accountId)?.champions??[]).map(state=>{
+    const identity=identities.get(state.id),gear=state.owned?(state.gear??[]).filter(g=>Number.isFinite(g.item_level)&&g.item_level>=0):[];
+    return {key:identity?eventChampionKey(identity):null,average_item_level:gear.length?gear.reduce((sum,g)=>sum+g.item_level,0)/gear.length:null};
+  });
+  const after=new Map(current.map(c=>[c.key,c]));
+  const rounded=value=>Number.isFinite(value)?Math.ceil(value):null;
+  return new Map(event.champions.map(c=>{
+    const key=eventChampionKey(c);
+    return [key,{before:rounded(before.get(key)?.average_item_level),after:rounded(after.get(key)?.average_item_level),final:!!final}];
+  }));
 }
