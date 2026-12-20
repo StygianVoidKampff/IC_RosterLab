@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {readEventJournal,captureEventJournal} from './local/event-journal-store.mjs';
-import {eventJournalRows,journalProgress} from './dist/event-journal.mjs';
+import {eventJournalRows,journalProgress,eventPickLevels} from './dist/event-journal.mjs';
 const event={id:'preview',name:'Simril',start:'2026-12-02',champions:[{name:'New hero',role:'new'},{name:'Support'}]};
 const plan={account_id:'steam',edition:'simril-2026',decisions:{support:{marking:'Slot 1',note:'private note',variants:{}}}};
 const snapshot=(id,account,time,level,owned=true)=>({id,account_id:account,provenance:{imported_at:time,source_id:'byteglow',raw_secret:'must not copy'},champions:[{id:1,owned,gear:owned?[{slot:1,item_level:level,extra_secret:'omit'}]:[]},{id:2,owned:false,gear:[]}]});
@@ -51,4 +51,25 @@ test('Historical baseline stays account scoped and invalid or secret capture inp
   const saved=captureEventJournal(dir,p,event,plan,{...input('baseline'),snapshot_id:'s1'});assert.equal(saved.baseline.snapshot_id,'s1');
   assert.throws(()=>captureEventJournal(dir,p,event,plan,{...input('after',1),account_id:'missing'}),/Account unavailable/);
   assert.deepEqual(readEventJournal(dir,p,'steam',event),saved);
+}));
+
+test('Selector gains use the event baseline and latest roster for the selected account',()=>temporary(dir=>{
+  const p=project(),journal=captureEventJournal(dir,p,event,plan,input('baseline'));
+  p.snapshots.push(snapshot('s2','steam','2026-12-04T00:00:00Z',254.1));
+  const values=eventPickLevels(p,'steam',event,journal);
+  assert.deepEqual(values.get('support'),{before:100,after:255,final:false});
+  assert.deepEqual(values.get('newhero'),{before:null,after:null,final:false});
+  assert.deepEqual(eventPickLevels(p,'steam',event,null).get('support'),{before:null,after:255,final:false});
+  assert.deepEqual(eventPickLevels(p,'epic',event,journal).get('support'),{before:null,after:999,final:false});
+  assert.deepEqual(eventPickLevels(p,'steam',{...event,start:'2027-12-02'},journal).get('support'),{before:null,after:255,final:false});
+}));
+
+test('Ended selector gains stay on the final capture, and new unlocks have no invented baseline',()=>temporary(dir=>{
+  const p=project();captureEventJournal(dir,p,event,plan,input('baseline'));
+  const next=snapshot('s2','steam','2026-12-04T00:00:00Z',254);
+  next.champions[1]={id:2,owned:true,gear:[{slot:1,item_level:12}]};p.snapshots.push(next);
+  const journal=captureEventJournal(dir,p,event,plan,input('after',1));
+  p.snapshots.push(snapshot('s3','steam','2026-12-05T00:00:00Z',900));
+  assert.deepEqual(eventPickLevels(p,'steam',event,journal).get('support'),{before:100,after:254,final:true});
+  assert.deepEqual(eventPickLevels(p,'steam',event,journal).get('newhero'),{before:null,after:12,final:true});
 }));
