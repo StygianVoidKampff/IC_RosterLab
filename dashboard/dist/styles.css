@@ -1085,3 +1085,29 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 /* Compact event development, matching the journal's rounded average iLvl. */
 .event-pick-levels{display:flex;align-items:center;gap:4px;font-size:11px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap}
 .event-pick-level-arrow{color:var(--accent)}
+
+/* Equipment edges stay inside a fixed portrait footprint. */
+.event-plan-collapsed-picks .event-pick-slot{flex-basis:154px}
+.event-pick-portrait{position:relative;box-sizing:border-box;width:53px;height:57px;border:1px solid transparent;border-radius:2px;cursor:inherit}
+.event-pick-portrait img{position:absolute;inset:0}
+.gear-rarity,.gear-foil,.gear-pigments{position:absolute;pointer-events:none}
+.gear-rarity,.gear-foil{inset:0 auto 0 0;width:4px;box-shadow:0 0 2px #0009}
+.gear-foil{left:auto;right:0;display:flex;flex-direction:column-reverse;background:#151c2580}
+.gear-gold{background:linear-gradient(90deg,#bf7617,#ffe084 50%,#ffb323);box-shadow:0 0 4px #ffb41b80}
+.gear-silver{background:linear-gradient(145deg,#8fa7bd,#ddeeff 37%,white 48%,#98aec0 60%,#d4e2ef);background-size:100% 220%;box-shadow:0 0 4px #d0efffaa}
+@media(prefers-reduced-motion:no-preference){.gear-silver{animation:gear-gloss 4s ease-in-out infinite alternate}}
+@keyframes gear-gloss{to{background-position:0 100%}}
+.gear-pigments{inset:auto 4px 0;height:4px;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#151c25e6}
+.gear-order{float:right;font-size:12px;display:flex;align-items:center;gap:4px}
+.shared-event-context.event-plan-accordion[data-expanded]>.event-plan-candidates{display:flow-root}
+.gear-details{box-sizing:border-box;position:fixed;z-index:10000;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 6px 24px #0005;border-radius:8px;padding:12px;width:min(435px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;font:12px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
+.gear-details[data-pinned=true]{pointer-events:auto}
+.gear-details header{font-size:14px;font-weight:500;margin-bottom:4px}
+.gear-details small{color:var(--muted);font-size:11px}
+.gear-details button{float:right;padding:2px 7px}
+.gear-details table{width:100%;margin:7px 0;font-size:12px;border-collapse:collapse}
+.gear-details th,.gear-details td{text-align:left;padding:2px;border-bottom:1px solid var(--border);font-weight:400}
+.gear-details th{color:var(--muted)}
+.gear-details b{display:inline-block;width:7px;height:7px;margin:0 4px;border-radius:2px}
+.gear-details span{white-space:nowrap}
+.gear-bonuses{display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px}

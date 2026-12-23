@@ -16,6 +16,11 @@ def main():
     defs['provenance']['properties']['raw_sync_id']=S
     defs['legendary']=obj(legendary_level=N,effect=S,base_effect=S)
     defs['gear']=obj(slot={'type':'integer','minimum':1,'maximum':6},item_level=N,legendary=nullable(ref('legendary')))
+    defs['gear']['properties'].update(
+        rarity={'type':'integer','minimum':1,'maximum':4},
+        gild={'type':'integer','minimum':0,'maximum':2},
+        pigment={'type':'integer','minimum':0,'maximum':15},
+        item_level_cap={'type':'integer','minimum':1})
     defs['choice']=obj(options=arr(S),optional=B)
     defs['role']=obj(champion=S,roles=arr(S))
     defs['recipe']=obj(choice_groups=arr(ref('choice')),dps=nullable(S),positions={'type':'null'},specializations={'type':'null'},role_overrides=arr(ref('role')),notes=arr(S),passive_counter_flex=arr(S))

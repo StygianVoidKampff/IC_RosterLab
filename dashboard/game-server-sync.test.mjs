@@ -150,3 +150,14 @@ test('Scales accept fractional balances without weakening other numeric validati
   const input=sample();input.details.loot[0].enchant='12.5';
   assert.throws(()=>normalizeGameAccount(project,'steam',input),/invalid numeric/);
 });
+
+test('Gear retains only known finish, pigment mask, rarity and finish-specific iLvl cap',()=>{
+  const input=sample();
+  input.definitions.loot_defines=[{hero_id:hero.id,slot_id:1,rarity:4,max_level:[500,250,125]}];
+  Object.assign(input.details.loot[0],{gild:'2',pigment:'9',other:'ignored'});
+  const state=normalizeGameAccount(project,'steam',input).snapshot.champions.find(c=>c.id===hero.id);
+  const {legendary,...fields}=state.gear[0];
+  assert.deepEqual(fields,{slot:1,item_level:11,gild:2,pigment:9,rarity:4,item_level_cap:126});
+  assert.equal(state.gear[1].item_level_cap,undefined);
+  assert.equal(state.gear[1].pigment,undefined);
+});

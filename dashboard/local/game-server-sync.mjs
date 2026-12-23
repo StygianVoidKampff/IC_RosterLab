@@ -44,7 +44,7 @@ export async function readGameAccount(credentials,{fetchPublic=fetch}={}){
   }
   const discovery=await call('getPlayServerForDefinitions');server=serverUrl(discovery.play_server);
   const user=await call('getuserdetails',{user_id:credentials.user_id,hash:credentials.hash});
-  const definitions=await call('getdefinitions',{supports_chunked_defs:'0',new_achievements:'1',challenge_sets_no_deltas:'0',filter:'hero_defines,legendary_effect_defines,hero_feat_defines'});
+  const definitions=await call('getdefinitions',{supports_chunked_defs:'0',new_achievements:'1',challenge_sets_no_deltas:'0',filter:'hero_defines,legendary_effect_defines,hero_feat_defines,loot_defines'});
   return {details:user.details,definitions,raw_response:user};
 }
 
@@ -101,6 +101,8 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
     const entry={id,name:def.english_name||def.name,seat,roles:null,portrait_url:`https://ic-img.byteglow.com/img/champions/${id}.png`,source_id:SERVER_SOURCE.id};
     next.champions.push(entry);catalog.set(id,entry);
   }
+  const caps=new Map((definitions.loot_defines??[]).filter(d=>Array.isArray(d.max_level))
+    .map(d=>[d.hero_id+'/'+d.slot_id+'/'+d.rarity,d.max_level]));
   const items=new Map();
   for(const item of details.loot){
     if(!owned.has(Number(item.hero_id)))continue;
@@ -119,7 +121,15 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
       }
       let legendary=null;
       if(leg){const level=integer(leg.level,1,100),definition=effects.get(integer(leg.effect_id,1));legendary={legendary_level:level,effect:effectText(definition,level),base_effect:effectText(definition,1)};}
-      return {slot,item_level:integer(item.enchant)+1,legendary};
+      const gearItem={slot,item_level:integer(item.enchant)+1,legendary};
+      for(const [key,min,max] of [['rarity',1,4],['gild',0,2],['pigment',0,15]]){
+        const value=String(item[key]);
+        if(/^\d+$/.test(value)&&Number(value)>=min&&Number(value)<=max)gearItem[key]=Number(value);
+      }
+      // The game stores enchantments from zero, including each finish's cap.
+      const cap=caps.get(identity.id+'/'+slot+'/'+gearItem.rarity)?.[gearItem.gild];
+      if(Number.isSafeInteger(Number(cap))&&Number(cap)>0)gearItem.item_level_cap=Number(cap)+1;
+      return gearItem;
     }).filter(Boolean);
     const state={id:identity.id,owned:true,gear,empty_slots:Array.from({length:6},(_,i)=>i+1).filter(slot=>!gear.some(g=>g.slot===slot))},hero=accountHeroes.get(identity.id);
     if(Array.isArray(hero.unlocked_feats)&&Array.isArray(hero.active_feats)&&hero.feat_slots!=null&&Array.isArray(definitions.hero_feat_defines)){
