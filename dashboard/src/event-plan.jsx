@@ -102,6 +102,13 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
     {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Use Settings to sync events.</p>:<PlanLoader lifecycleControl={lifecycleControl} key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={openSquads} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} journal={journalStatus?.key===journalKey?journalStatus.journal:null} onJournalStatus={(status,journal)=>setJournalStatus({key:journalKey,...status,journal})} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
   </section></>;
 }
+function EligibilityViews({value,onChange}){
+  return <nav className="eligibility-view-switch" aria-label="Eligibility views">
+    <button type="button" aria-pressed={value==='eligibility'} onClick={()=>onChange('eligibility')}>General eligibility</button>
+    <button type="button" aria-pressed={value==='squads'} onClick={()=>onChange('squads')}>Event Picks</button>
+  </nav>;
+}
+
 function PlanLoader(props){
   const [plan,setPlan]=useState(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   useEffect(()=>{let active=true;setError('');jsonRequest('/api/local/event-plans?'+new URLSearchParams({account_id:props.accountId,event_id:props.event.id})).then(value=>{if(active)setPlan(value);}).catch(e=>{if(active)setError(e.message);});return ()=>{active=false;};},[attempt]);
