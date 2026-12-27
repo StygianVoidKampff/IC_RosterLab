@@ -46,7 +46,7 @@ function Details({preview,name,levels,pinned}){
     {preview.counters.length>0&&<div className="gear-line"><em>Lifetime</em>{preview.counters.map(({label,value})=><span key={label}>{label} {value.toLocaleString()}</span>)}</div>}
     <div className="gear-line"><em>Pigments</em>{pigments.map(([label,bit,color],i)=><span key={bit}><b style={{background:color}}/>{label} {pigmentCounts?pigmentCounts[i]+'/6':'—'}</span>)}</div>
     <div className="gear-feats">
-      <em title="Unlocked / known feats"><FeatStatus status="Unlocked"/> Feats {progress(feats?.total,feats?.available)}</em>
+      <em title="Unlocked / known feats">Feats {progress(feats?.total,feats?.available)}</em>
       <span title="Unlocked feats listed as Gold Chest rewards">Gold Chest {progress(feats?.gold,feats?.goldMax)}</span>
       <span title="Unlocked feats listed as event bonuses">Event Bonus {progress(feats?.event,feats?.eventMax)}</span>
       <span title="Unlocked feats of Legendary rarity">Legendary {progress(feats?.legendary,feats?.legendaryMax)}</span>
