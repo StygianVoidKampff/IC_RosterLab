@@ -253,7 +253,7 @@ function EventPickSlot({actions,preview,slot,levels,reference,champions,selected
   const [editing,setEditing]=useState(false),picker=useRef(null),button=useRef(null);
   const identity=slot.champion?findIdentity(reference,slot.champion):null,name=identity?.name??slot.champion?.name;
   const hint=slot.kind==='flex'?SUPPORTER_FLEX_TOOLTIP:slot.kind==='platinum'?'Optional Platinum Buy pick':slot.kind==='new'?'Default new champion included with this event':'Free event pick';
-  const gear=useGearDetails(button,preview,name,actions,levels,hint+(slot.fixed?'':' / Right-click to change champion'));
+  const gear=useGearDetails(button,preview,name,actions,identity?.ranking,levels,hint+(slot.fixed?'':' / Right-click to change champion'));
   function choose(e){e.preventDefault();if(slot.fixed)return;setEditing(true);picker.current.focus();try{picker.current.showPicker?.();}catch{ /* Keep a visible select when native opening is unavailable. */ }}
   return <div className="event-pick-slot" data-editing={editing}>
     <button ref={button} type="button" className="event-pick-chip" data-pick-kind={slot.champion?slot.kind:undefined} aria-pressed={Boolean(slot.key&&slot.key===selected)} aria-label={`Slot ${slot.number}, ${slot.flag}, ${name??'unassigned'}`} title={hint+(slot.fixed?'':' · Right-click to change champion')} {...gear.props} onContextMenu={choose} onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)choose(e);}} onClick={e=>{if(!slot.champion)choose(e);else if(e.detail<2)onSelect();}}>
@@ -265,7 +265,7 @@ function EventPickSlot({actions,preview,slot,levels,reference,champions,selected
 }
 function EventCandidate({actions,preview,promote,champion,identity,marking,selected,onSelect,onMark}){
   const [editing,setEditing]=useState(false),picker=useRef(null),button=useRef(null);
-  const gear=useGearDetails(button,preview,identity?.name??champion.name,actions);
+  const gear=useGearDetails(button,preview,identity?.name??champion.name,actions,identity?.ranking);
   function choose(e){e.preventDefault();setEditing(true);picker.current.focus();try{picker.current.showPicker?.();}catch{}}
   return <div className="event-candidate-card" data-editing={editing}>
     <button ref={button} type="button" aria-pressed={selected} title="Right-click to change event status" onClick={e=>{if(e.detail<2)onSelect();}} {...gear.props} onContextMenu={choose} onKeyDown={e=>{if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)choose(e);}}><EventPickPortrait preview={preview} identity={identity} name={identity?.name??champion.name}/><span>{identity?.name??champion.name}<small>{eventMarkingLabel(marking)}</small>{promote&&<small>{preview?.below==null?'No rarity data':preview.below.length?preview.below.length+' below Epic':'Epic complete'}</small>}</span></button>

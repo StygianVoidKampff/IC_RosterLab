@@ -12,6 +12,7 @@ import {saveFormationVersion,saveFormationBenchmark,createSquad,saveSquadNotes} 
 import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {protectLocalText,unprotectLocalText,createSyncArchiveStore} from '../local/sync-archive.mjs';
+import {loadRanks} from '../local/tyredack.mjs';
 import {loadChampionReference} from '../local/champion-reference.mjs';
 import {readEventPlan,saveEventPlan} from '../local/event-plan-store.mjs';
 import {readEventJournal,captureEventJournal,journalSources} from '../local/event-journal-store.mjs';
@@ -121,9 +122,18 @@ function syncAccountRoster(accountId){
   })().finally(()=>{if(rosterSyncs.get(accountId)===pending)rosterSyncs.delete(accountId);});
   rosterSyncs.set(accountId,pending);return pending;
 }
+async function rankedChampions(force=false){
+  const [reference,ranking]=await Promise.all([
+    loadChampionReference(bucket,{force}),
+    loadRanks(bucket,{force}).catch(()=>null)
+  ]);
+  return {...reference,champions:reference.champions.map(c=>({...c,ranking:{
+    tier:ranking?.ranks[c.id]??null,syncedAt:ranking?.syncedAt??null,stale:ranking?.stale??true
+  }}))};
+}
 const dailyRefresh=createDailyRefresh(path.join(privateDir,'daily-refresh.json'),{tasks:({force,includeSpoilers})=>({
   [includeSpoilers?'events:previews':'events:published']:()=>syncEvents({includeSpoilers}),
-  champions:async()=>{const result=await loadChampionReference(bucket,{force});if(result.stale)throw Error('Champion reference unavailable.');},
+  champions:async()=>{const result=await rankedChampions(force);if(result.stale)throw Error('Champion reference unavailable.');},
   codes:()=>chestCodes.discover(),
   ...Object.fromEntries((!inCodespaces?gameStatus().filter(a=>a.connected):[]).map(account=>['roster:'+account.id,()=>syncAccountRoster(account.id)]))
 })});
@@ -157,7 +167,7 @@ async function handleRequest(req,res){
     if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
     if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!(await oracleSetting('OPENROUTER_API_KEY')),accounts:gameStatus()});return;}
     if(url.pathname==='/api/local/champion-reference'&&req.method==='GET'){
-      try{send(res,200,await loadChampionReference(bucket));}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
+      try{send(res,200,await rankedChampions());}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
     if(url.pathname==='/api/local/setup'&&(req.method==='GET'||req.method==='POST')){

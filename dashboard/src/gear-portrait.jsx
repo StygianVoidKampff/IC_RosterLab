@@ -1,3 +1,4 @@
+import {ChampionRanks} from './champion-ranks.jsx';
 import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {colors,pigments,rarities} from './gear-preview.mjs';
@@ -65,7 +66,7 @@ function Details({preview,name,levels,pinned}){
   </>;
 }
 
-export function useGearDetails(button,preview,name,actions,levels,hint='Right-click to edit picks'){
+export function useGearDetails(button,preview,name,actions,ranking,levels,hint='Right-click to edit picks'){
   const [mode,setMode]=useState(null),id=useId(),panel=useRef(null);
   const pinned=mode==='pinned';
   useLayoutEffect(()=>{
@@ -111,6 +112,7 @@ export function useGearDetails(button,preview,name,actions,levels,hint='Right-cl
       onClickCapture:e=>{if(e.detail===0)setMode('pinned');}},
     content:mode&&createPortal(<aside className="gear-details" ref={panel} id={id} role={pinned?'dialog':'tooltip'} onBlur={e=>{if(pinned&&e.relatedTarget&&!panel.current?.contains(e.relatedTarget))setMode(null);}} aria-label={name+' equipment'} data-pinned={pinned}>
       {pinned&&<button aria-label="Close equipment" onClick={()=>setMode(null)}>×</button>}
+      <ChampionRanks ranking={ranking} interactive={pinned}/>
       {preview?<Details pinned={pinned} preview={preview} name={name} levels={levels}/>:<header>{name}</header>}
       {pinned&&actions(()=>setMode(null))}
       {!pinned&&<small>Double-click for details and event picks · {hint}</small>}

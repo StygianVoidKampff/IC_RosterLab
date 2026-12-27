@@ -1110,12 +1110,12 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .gear-details th{color:var(--muted)}
 .gear-details b{display:inline-block;width:7px;height:7px;margin:0 4px;border-radius:2px}
 .gear-details span{white-space:nowrap}
-.gear-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.gear-actions{clear:both;display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 .gear-actions button,.gear-actions select{font:inherit;padding:4px 7px}
 .gear-actions label{display:flex;align-items:center;gap:5px}
 .gear-actions select{max-width:130px;background:var(--surface);color:var(--text)}
 .gear-details header span{color:var(--accent);margin:0 10px}
-.gear-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));border-block:1px solid var(--border);margin:7px 0;padding:5px 0;text-align:center;font-size:11px;color:var(--muted)}
+.gear-metrics{clear:both;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));border-block:1px solid var(--border);margin:7px 0;padding:5px 0;text-align:center;font-size:11px;color:var(--muted)}
 .gear-metrics strong{display:block;color:var(--text);font-size:15px;font-weight:500}
 .gear-line{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap;font-size:11px}
 .gear-line em{font-style:normal;min-width:70px;color:var(--accent)}
@@ -1137,3 +1137,17 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .gear-details .feat-status{display:inline-grid;place-items:center;width:16px;height:16px;line-height:1;border-radius:50%;color:#19834a;font-size:13px;font-weight:600;background:#d3f8e1}
 .gear-details .feat-status[data-status=Equipped]{background:#187642;color:white}
 .gear-details .feat-status[data-status=Locked]{background:none;font-size:11px}
+.champion-ranks{display:flex;gap:5px;justify-content:flex-end;text-align:center;font-variant-numeric:tabular-nums}
+.champion-ranks>*{display:grid;justify-items:center;align-content:start;min-width:46px;line-height:1.2;gap:3px;text-decoration:none}
+.champion-ranks small,.gear-details .champion-ranks small{font-size:10px;color:var(--muted)}
+.champion-ranks strong{min-width:32px;padding:2px 5px;font-size:15px;font-weight:500;border:1px solid var(--border);border-radius:6px;background:var(--soft);color:var(--muted)}
+.custom-rank strong{border-style:dashed}
+.tyredack-rank[data-tier] strong{background:#292f38;border-color:#78808a;color:#edeff2}
+.tyredack-rank[data-tier=S] strong{color:#ffe396;background:#493415;border-color:#dca949;box-shadow:0 0 6px #e5ab343d}
+.tyredack-rank[data-tier=A] strong{color:#eedcff;background:#442d65;border-color:#b180d8}
+.tyredack-rank[data-tier=B] strong{color:#d6ecff;background:#193654;border-color:#648fc6}
+.tyredack-rank[data-tier=C] strong{color:#d3f9de;background:#244831;border-color:#60a977}
+.tyredack-rank[data-tier=F] strong{color:#ffd8d8;background:#542828;border-color:#bc7474}
+.gear-details>.champion-ranks{float:right;margin:0 7px 7px}
+.gear-details>.champion-ranks+header{min-height:42px}
+.champion-ranks a:hover strong{outline:1px solid var(--accent)}
