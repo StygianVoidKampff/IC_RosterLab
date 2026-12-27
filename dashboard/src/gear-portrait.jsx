@@ -35,7 +35,7 @@ function Details({preview,name,levels}){
   </>;
 }
 
-export function useGearDetails(button,preview,name,levels,hint='Right-click to edit picks'){
+export function useGearDetails(button,preview,name,actions,levels,hint='Right-click to edit picks'){
   const [mode,setMode]=useState(null),id=useId(),panel=useRef(null);
   const pinned=mode==='pinned';
   useLayoutEffect(()=>{
@@ -44,11 +44,14 @@ export function useGearDetails(button,preview,name,levels,hint='Right-click to e
     box.style.left=Math.max(6,Math.min(rect.left,innerWidth-box.offsetWidth-6))+'px';
     box.style.top=Math.max(6,Math.min(rect.bottom+5,innerHeight-box.offsetHeight-6))+'px';
   },[mode,preview,levels]);
+  useLayoutEffect(()=>{
+    if(pinned)panel.current?.querySelector('.gear-actions button')?.focus({preventScroll:true});
+  },[pinned]);
   useEffect(()=>{
     if(!mode)return;
     const close=()=>setMode(null);
     const outside=e=>{if(!panel.current?.contains(e.target)&&!button.current?.contains(e.target))close();};
-    const escape=e=>{if(e.key==='Escape')close();};
+    const escape=e=>{if(e.key==='Escape'){if(pinned)button.current?.focus({preventScroll:true});close();}};
     document.addEventListener('pointerdown',outside);
     document.addEventListener('keydown',escape);
     window.addEventListener('resize',close);
@@ -60,18 +63,20 @@ export function useGearDetails(button,preview,name,levels,hint='Right-click to e
       window.removeEventListener('scroll',close);
     };
   },[mode]);
-  if(!preview)return {};
+  if(!actions)return {};
   const show=()=>{
-    if(!document.querySelector('.gear-details[data-pinned=true]'))setMode(m=>m??'hover');
+    if(preview&&!document.querySelector('.gear-details[data-pinned=true]'))setMode(m=>m??'hover');
   },hide=()=>setMode(m=>m==='hover'?null:m);
   return {
     props:{'aria-describedby':mode?id:undefined,title:undefined,onMouseEnter:show,onMouseLeave:hide,
       onFocus:e=>{if(e.target.matches(':focus-visible'))show();},onBlur:e=>{if(!panel.current?.contains(e.relatedTarget))setMode(null);},onContextMenuCapture:()=>setMode(null),
-      onClickCapture:e=>{if(e.target.closest('.event-pick-portrait')||e.detail===0)setMode(pinned||e.detail===2?null:'pinned');}},
-    content:mode&&createPortal(<aside className="gear-details" ref={panel} id={id} role={pinned?'dialog':'tooltip'} aria-label={name+' equipment'} data-pinned={pinned}>
+      onDoubleClick:()=>setMode('pinned'),
+      onClickCapture:e=>{if(e.detail===0)setMode('pinned');}},
+    content:mode&&createPortal(<aside className="gear-details" ref={panel} id={id} role={pinned?'dialog':'tooltip'} onBlur={e=>{if(pinned&&e.relatedTarget&&!panel.current?.contains(e.relatedTarget))setMode(null);}} aria-label={name+' equipment'} data-pinned={pinned}>
       {pinned&&<button aria-label="Close equipment" onClick={()=>setMode(null)}>×</button>}
-      <Details preview={preview} name={name} levels={levels}/>
-      {pinned?<div className="gear-bonuses">{pigments.map(([label,bit,color,bonus])=><span key={bit}><b style={{background:color}}/>{label} {bonus}</span>)}</div>:<small>Click portrait for bonuses · {hint}</small>}
+      {preview?<Details preview={preview} name={name} levels={levels}/>:<header>{name}</header>}
+      {pinned&&actions(()=>setMode(null))}
+      {!pinned&&<small>Double-click for details and event picks · {hint}</small>}
     </aside>,document.body)
   };
 }

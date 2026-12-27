@@ -1,10 +1,10 @@
 export const rarities=['Empty','Common','Uncommon','Rare','Epic','Legendary'];
 export const colors=['#858b92','#bac0c6','#50ba74','#449efa','#b174ed','#f4bd48'];
 export const pigments=[
-  ['Support',1,'#35cdc4','+200% all champion damage'],
-  ['DPS',2,'#fa7566','+400% self damage'],
-  ['Tanking',8,'#62aaff','+100% max health'],
-  ['Healing',4,'#90d664','+100% healing done']
+  ['Support',1,'#35cdc4'],
+  ['DPS',2,'#fa7566'],
+  ['Tanking',8,'#62aaff'],
+  ['Healing',4,'#90d664']
 ];
 
 function unlocked(feats,reference){

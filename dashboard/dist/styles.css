@@ -1104,10 +1104,13 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .gear-details[data-pinned=true]{pointer-events:auto}
 .gear-details header{font-size:14px;font-weight:500;margin-bottom:4px}
 .gear-details small{color:var(--muted);font-size:11px}
-.gear-details button{float:right;padding:2px 7px}
+.gear-details>button{float:right;padding:2px 7px}
 .gear-details table{width:100%;margin:7px 0;font-size:12px;border-collapse:collapse}
 .gear-details th,.gear-details td{text-align:left;padding:2px;border-bottom:1px solid var(--border);font-weight:400}
 .gear-details th{color:var(--muted)}
 .gear-details b{display:inline-block;width:7px;height:7px;margin:0 4px;border-radius:2px}
 .gear-details span{white-space:nowrap}
-.gear-bonuses{display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px}
+.gear-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.gear-actions button,.gear-actions select{font:inherit;padding:4px 7px}
+.gear-actions label{display:flex;align-items:center;gap:5px;margin-left:auto}
+.gear-actions select{max-width:130px;background:var(--surface);color:var(--text)}
