@@ -46,14 +46,14 @@ function Details({preview,name,levels,pinned}){
     {preview.counters.length>0&&<div className="gear-line"><em>Lifetime</em>{preview.counters.map(({label,value})=><span key={label}>{label} {value.toLocaleString()}</span>)}</div>}
     <div className="gear-line"><em>Pigments</em>{pigments.map(([label,bit,color],i)=><span key={bit}><b style={{background:color}}/>{label} {pigmentCounts?pigmentCounts[i]+'/6':'—'}</span>)}</div>
     <div className="gear-feats">
-      <em title="Unlocked / known feats">Feats <FeatStatus status="Unlocked"/> {progress(feats?.total,feats?.available)}</em>
+      <em title="Unlocked / known feats"><FeatStatus status="Unlocked"/> Feats {progress(feats?.total,feats?.available)}</em>
       <span title="Unlocked feats listed as Gold Chest rewards">Gold Chest {progress(feats?.gold,feats?.goldMax)}</span>
       <span title="Unlocked feats listed as event bonuses">Event Bonus {progress(feats?.event,feats?.eventMax)}</span>
       <span title="Unlocked feats of Legendary rarity">Legendary {progress(feats?.legendary,feats?.legendaryMax)}</span>
     </div>
     {!!feats?.highlights.length&&<section className="gear-changes" aria-label="Ability score and alignment feats">
       <small>Ability scores &amp; alignment</small>
-      {feats.highlights.map((f,i)=><div key={i}><span>{f.changes.join(' / ')}</span>{f.name}<FeatStatus status={f.status}/></div>)}
+      {feats.highlights.map((f,i)=><div key={i}><FeatStatus status={f.status}/><span>{f.changes.join(' / ')}</span>{f.name}</div>)}
     </section>}
     <details className="gear-slots" open={!pinned}><summary>Equipment by slot</summary>
     <table><thead><tr>{['Slot','Rarity','iLvl','Finish','Pigments','Cap'].map(t=><th key={t}>{t}</th>)}</tr></thead>
@@ -106,6 +106,7 @@ export function useGearDetails(button,preview,name,actions,ranking,levels,hint='
     if(preview&&!document.querySelector('.gear-details[data-pinned=true]'))setMode(m=>m??'hover');
   },hide=()=>setMode(m=>m==='hover'?null:m);
   return {
+    pin:()=>setMode('pinned'),
     props:{'aria-describedby':mode?id:undefined,title:undefined,onMouseEnter:show,onMouseLeave:hide,
       onFocus:e=>{if(e.target.matches(':focus-visible'))show();},onBlur:e=>{if(!panel.current?.contains(e.relatedTarget))setMode(null);},onContextMenuCapture:()=>setMode(null),
       onDoubleClick:()=>setMode('pinned'),

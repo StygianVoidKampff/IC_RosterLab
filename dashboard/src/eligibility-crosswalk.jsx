@@ -7,8 +7,8 @@ const fold=value=>String(value??'').normalize('NFKD').replace(/[\u0300-\u036f]/g
 const symbols={pass:'✓',review:'?',blocked:'×'};
 const labels={pass:'Eligible',review:'Unsure',blocked:'Blocked'};
 
-export function EligibilityCrosswalk({data,accountId,champions,event,eventChampion,onChooseContext,onChooseChampion}){
-  const [focus,setFocus]=useState(true),[ownedOnly,setOwnedOnly]=useState(true),[query,setQuery]=useState(''),[filter,setFilter]=useState('available'),[squadId,setSquadId]=useState(''),[squadOnly,setSquadOnly]=useState(false);
+export function EligibilityCrosswalk({initialQuery='',data,accountId,champions,event,eventChampion,onChooseContext,onChooseChampion}){
+  const [focus,setFocus]=useState(true),[ownedOnly,setOwnedOnly]=useState(!initialQuery),[query,setQuery]=useState(initialQuery),[filter,setFilter]=useState(initialQuery?'all':'available'),[squadId,setSquadId]=useState(''),[squadOnly,setSquadOnly]=useState(false);
   const formations=currentFormations(data,accountId),formation=formations.find(f=>f.id===squadId);
   const squadIds=new Set(formation?teamView(data,accountId,formation.name,{},formation.id).cards.map(c=>c.identity?.id):[]);
   const crosswalk=variantCrosswalk(champions,latestSnapshot(data,accountId)?.champions??[],focus?eventChampion:null);
