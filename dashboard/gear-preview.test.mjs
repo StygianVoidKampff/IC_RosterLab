@@ -45,7 +45,7 @@ test('Feat summary counts only unlocked feats and keeps missing source data unkn
   c.feats={owned:[{id:1,name:'One'},{id:2,name:'Two'},{id:3,name:'Three'}],legendary_ids:[3]};
   assert.equal(gearPreview(c).feats.gold,null);
   const p=gearPreview(c,{feats:[{name:'one',source:'Gold Chest'},{name:'Two',source:'Event Bonus'},{name:'Four',source:'Gold Chest'}]});
-  assert.deepEqual(p.feats,{total:3,available:4,gold:'1',event:'1',legendary:1,highlights:[]});
+  assert.deepEqual(p.feats,{total:3,available:4,gold:1,event:1,legendary:1,highlights:[],goldMax:2,eventMax:1,legendaryMax:null});
 });
 
 test('Catalog IDs match renamed feats and separate active, owned and locked changes',()=>{
@@ -54,4 +54,16 @@ test('Catalog IDs match renamed feats and separate active, owned and locked chan
   const {feats}=gearPreview(c,{feats:[{id:1,name:'Strength'},{id:2,name:'Turn'},{id:3,name:'Agile',changes:['DEX +2']}]});
   assert.equal(feats.available,3);
   assert.deepEqual(feats.highlights.map(f=>[f.status,...f.changes]),[['Equipped','STR +1'],['Unlocked','Lawful Evil'],['Locked','DEX +2']]);
+});
+
+test('Feat maxima use each champion catalog and count Legendary rarity separately from source',()=>{
+  const c=champion();
+  c.feats={owned:[{id:1,name:'First'},{id:2,name:'Second'}],legendary_ids:[2]};
+  const {feats}=gearPreview(c,{feats:[
+    {id:1,name:'First',source:'Gold Chest',rarity:3},
+    {id:2,name:'Second',source:'Mastery Shop',rarity:5},
+    {id:3,name:'Third',source:'Gold Chest',rarity:4},
+    {id:4,name:'Fourth',source:'Event Bonus',rarity:4}
+  ]});
+  assert.deepEqual([feats.gold,feats.goldMax,feats.event,feats.eventMax,feats.legendary,feats.legendaryMax],[1,2,0,1,1,1]);
 });

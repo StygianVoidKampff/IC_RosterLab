@@ -17,6 +17,17 @@ export function EventPickPortrait({identity,name,preview}){
   </span>;
 }
 
+function FeatStatus({status}){
+  return <span className="feat-status" data-status={status} role="img" aria-label={status} title={status}>
+    {status==='Locked'?'🔒':'✓'}
+  </span>;
+}
+
+function progress(current,max){
+  if(current==null)return '—';
+  return max!=null?current+'/'+max:current;
+}
+
 function Details({preview,name,levels,pinned}){
   const {average,below,legendary,levels:total,shiny,golden,pigmentCounts,feats,slots,caps}=preview;
   return <>
@@ -24,21 +35,24 @@ function Details({preview,name,levels,pinned}){
       {levels&&<small>Event {levels.before??'—'} → {levels.after??'—'}{levels.final?' (final)':''}</small>}
     </header>
     <div className="gear-metrics">
-      <div>Below Epic<strong>{below?.length??'—'}</strong></div>
+      <div>Below Epic<strong>{progress(below?.length,6)}</strong></div>
       <div>Legendary<strong>{legendary}/6</strong></div>
       <div>Leg. levels<strong>{total}</strong></div>
-      <div>Shiny<strong>{shiny??'—'}</strong></div>
-      <div>Golden Epic<strong>{golden??'—'}</strong></div>
+      <div>Shiny<strong>{progress(shiny,6)}</strong></div>
+      <div>Golden Epic<strong>{progress(golden,6)}</strong></div>
       <div>Capped<strong>{caps.length?caps.filter(g=>g.item_level>=g.item_level_cap).length+'/'+caps.length:'—'}</strong></div>
     </div>
     {preview.counters.length>0&&<div className="gear-line"><em>Lifetime</em>{preview.counters.map(({label,value})=><span key={label}>{label} {value.toLocaleString()}</span>)}</div>}
     <div className="gear-line"><em>Pigments</em>{pigments.map(([label,bit,color],i)=><span key={bit}><b style={{background:color}}/>{label} {pigmentCounts?pigmentCounts[i]+'/6':'—'}</span>)}</div>
-    <div className="gear-line"><em title="Unlocked / known feats, including owned feats outside the published catalog">Feats {feats?.total??'—'}/{feats?.available??'—'}</em>
-      <span>Gold Chest {feats?.gold??'—'}</span><span>Event {feats?.event??'—'}</span><span>Legendary {feats?.legendary??'—'}</span>
+    <div className="gear-feats">
+      <em title="Unlocked / known feats">Feats <FeatStatus status="Unlocked"/> {progress(feats?.total,feats?.available)}</em>
+      <span title="Unlocked feats listed as Gold Chest rewards">Gold Chest {progress(feats?.gold,feats?.goldMax)}</span>
+      <span title="Unlocked feats listed as event bonuses">Event Bonus {progress(feats?.event,feats?.eventMax)}</span>
+      <span title="Unlocked feats of Legendary rarity">Legendary {progress(feats?.legendary,feats?.legendaryMax)}</span>
     </div>
     {!!feats?.highlights.length&&<section className="gear-changes" aria-label="Ability score and alignment feats">
       <small>Ability scores &amp; alignment</small>
-      {feats.highlights.map((f,i)=><div key={i}><span>{f.changes.join(' / ')}</span>{f.name}<small>{f.status}</small></div>)}
+      {feats.highlights.map((f,i)=><div key={i}><span>{f.changes.join(' / ')}</span>{f.name}<FeatStatus status={f.status}/></div>)}
     </section>}
     <details className="gear-slots" open={!pinned}><summary>Equipment by slot</summary>
     <table><thead><tr>{['Slot','Rarity','iLvl','Finish','Pigments','Cap'].map(t=><th key={t}>{t}</th>)}</tr></thead>

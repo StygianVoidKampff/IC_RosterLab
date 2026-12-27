@@ -1,3 +1,4 @@
+import {ByteGlowButton} from './byteglow-button.jsx';
 import {gearPreview,promotionOrder} from './gear-preview.mjs';
 import {EventPickPortrait,useGearDetails} from './gear-portrait.jsx';
 import {SUPPORTER_FLEX_TOOLTIP} from '../dist/event-mechanics.mjs';
@@ -201,9 +202,11 @@ function PlanEditor({journal,data,accountId,event,reference,initialPlan,onReload
             {EVENT_MARKINGS.map(value=><option key={value} value={value} disabled={slots[0].fixed&&value==='New Champ'}>{eventMarkingLabel(value)}</option>)}
           </select>
         </label>}
-        <button type="button" onClick={()=>jump('champions')}>View champion</button>
-        <button type="button" onClick={()=>jump('eligibility')}>Eligibility</button>
-        {Number.isSafeInteger(id)&&id>0&&<a href={`https://ic.byteglow.com/champion/${id}`} target="_blank" rel="noopener noreferrer" title={`Byteglow champion #${id}`}>Byteglow ↗</a>}
+        <div className="gear-navigation">
+          <button type="button" onClick={()=>jump('champions')}>View Champion</button>
+          <button type="button" onClick={()=>jump('eligibility')}>Eligibility</button>
+          <ByteGlowButton id={id}/>
+        </div>
       </div>;
     };
   }

@@ -12,12 +12,13 @@ function unlocked(feats,reference=[]){
   const normalize=f=>f.name.trim().toLowerCase();
   const byId=new Map(reference.filter(f=>f.id!=null).map(f=>[f.id,f]));
   const byName=new Map(reference.map(f=>[normalize(f),f]));
-  const matched=new Set(),highlights=[],sources=[];
+  const matched=new Set(),highlights=[];
+  const legendaryIds=new Set(feats.legendary_ids??[]);
   for(const f of feats.owned){
     const named=byName.get(normalize(f));
     const entry=byId.get(f.id)??(named?.id==null?named:null);
     if(entry)matched.add(entry);
-    if(!feats.legendary_ids?.includes(f.id))sources.push(entry?.source);
+    if(entry?.rarity===5)legendaryIds.add(f.id);
     const changes=[];
     f.stat_bonuses?.forEach((n,i)=>{
       if(n>0)changes.push(['STR','DEX','CON','INT','WIS','CHA'][i]+' +'+n);
@@ -31,9 +32,14 @@ function unlocked(feats,reference=[]){
   for(const f of reference){
     if(!matched.has(f)&&f.changes?.length)highlights.push({name:f.name,changes:f.changes,status:'Locked'});
   }
-  const count=source=>!reference.length?null:sources.filter(s=>s===source).length+(sources.some(s=>!s)?'+':'');
+  const unlockedFrom=source=>reference.length?[...matched].filter(f=>f.source===source).length:null;
+  const availableFrom=source=>reference.length&&reference.every(f=>f.source)?reference.filter(f=>f.source===source).length:null;
+  const hasRarity=reference.length>0&&reference.every(f=>Number.isInteger(f.rarity));
+  const legendary=feats.legendary_ids!=null||hasRarity&&matched.size===feats.owned.length?legendaryIds.size:null;
   return {total:feats.owned.length,available:reference.length?feats.owned.length+reference.length-matched.size:null,
-    gold:count('Gold Chest'),event:count('Event Bonus'),legendary:feats.legendary_ids?.length,highlights};
+    gold:unlockedFrom('Gold Chest'),event:unlockedFrom('Event Bonus'),legendary,highlights,
+    goldMax:availableFrom('Gold Chest'),eventMax:availableFrom('Event Bonus'),
+    legendaryMax:hasRarity?legendaryIds.size+reference.filter(f=>f.rarity===5&&!matched.has(f)).length:null};
 }
 
 export function gearPreview(state,identity){

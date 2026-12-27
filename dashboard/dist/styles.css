@@ -1124,5 +1124,16 @@ body{--oracle-width:clamp(390px,33vw,640px)}
 .gear-changes span{color:var(--accent)}
 .gear-slots summary{cursor:pointer;color:var(--muted)}
 .gear-details[data-pinned=false] .gear-slots summary{display:none}
-.gear-actions a{color:var(--accent);white-space:nowrap}
-.gear-actions label,.gear-actions button{font-size:11px}
+.gear-feats{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;font-size:11px;margin-top:4px}
+.gear-feats em{font-style:normal;color:var(--accent)}
+.gear-navigation{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:6px;margin-top:3px}
+.byteglow-button,.gear-navigation>button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:6px;text-decoration:none}
+.gear-navigation>button,.gear-navigation>.byteglow-button{flex:auto;padding:6px 8px;font-size:12px}
+.byteglow-button:hover{background:var(--soft);color:var(--accent);text-decoration:none}
+.reference-actions{margin-left:auto;display:grid;gap:6px}
+.reference-actions .reference-account-badge{margin-left:0}
+.reference-actions .byteglow-button{padding:7px 10px;font-size:12px}
+.gear-actions label{font-size:11px}
+.gear-details .feat-status{display:inline-grid;place-items:center;width:16px;height:16px;line-height:1;border-radius:50%;color:#19834a;font-size:13px;font-weight:600;background:#d3f8e1}
+.gear-details .feat-status[data-status=Equipped]{background:#187642;color:white}
+.gear-details .feat-status[data-status=Locked]{background:none;font-size:11px}

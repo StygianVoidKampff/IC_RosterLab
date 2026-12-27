@@ -4,6 +4,7 @@ const text=value=>String(value??'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g
 const named=rows=>(Array.isArray(rows)?rows:[]).slice(0,200).map(row=>({name:text(row.name),description:text(row.desc??row.long_description??row.description),level:(row.raw??[]).find(r=>Number.isFinite(r.required_level))?.required_level??null}));
 function publicFeat(f){
   const feat={name:text(f.name),description:text(f.effect),source:text(f.source),changes:[]};
+  if(Number.isInteger(f.rarity))feat.rarity=f.rarity;
   if(Number.isSafeInteger(f.id))feat.id=f.id;
   for(const effect of Array.isArray(f.effects)?f.effects:[]){
     const [type,key,value]=String(effect).split(',');
@@ -28,13 +29,13 @@ export function normalizeWiki(raw){
 }
 async function readChampionReference(bucket,{fetchPublic=fetch,now=Date.now,force=false}={}){
   const stored=await bucket.get('public-champion-wiki/v3'),cached=stored?await stored.json():null;
-  if(!force&&cached?.featCatalogVersion===1&&now()-Date.parse(cached.checkedAt)<86400000)return cached;
+  if(!force&&cached?.featCatalogVersion===2&&now()-Date.parse(cached.checkedAt)<86400000)return cached;
   try{
     const response=await fetchPublic(WIKI_SOURCE+'championData.json',{signal:AbortSignal.timeout(20000),redirect:'error'});
     if(!response.ok)throw Error();
     const body=await response.text();if(body.length>8000000)throw Error();
     const champions=normalizeWiki(JSON.parse(body));if(!champions.length)throw Error();
-    const result={champions,featCatalogVersion:1,source:WIKI_SOURCE,credit:'Champion reference by Emmotes’ Idle Champions Wiki',checkedAt:new Date(now()).toISOString()};
+    const result={champions,featCatalogVersion:2,source:WIKI_SOURCE,credit:'Champion reference by Emmotes’ Idle Champions Wiki',checkedAt:new Date(now()).toISOString()};
     await bucket.put('public-champion-wiki/v3',JSON.stringify(result));return result;
   }catch{if(cached)return {...cached,stale:true};throw Error('Champion wiki is unavailable. Try again shortly.');}
 }
