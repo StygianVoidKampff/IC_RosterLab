@@ -7,12 +7,33 @@ export const pigments=[
   ['Healing',4,'#90d664']
 ];
 
-function unlocked(feats,reference){
+function unlocked(feats,reference=[]){
   if(!Array.isArray(feats?.owned))return null;
-  const sources=new Map(reference?.map(f=>[f.name.trim().toLowerCase(),f.source]));
-  const owned=feats.owned.filter(f=>!feats.legendary_ids?.includes(f.id)).map(f=>sources.get(f.name.trim().toLowerCase()));
-  const count=source=>!sources.size?null:owned.filter(s=>s===source).length+(owned.some(s=>!s)?'+':'');
-  return {total:feats.owned.length,gold:count('Gold Chest'),event:count('Event Bonus'),legendary:feats.legendary_ids?.length};
+  const normalize=f=>f.name.trim().toLowerCase();
+  const byId=new Map(reference.filter(f=>f.id!=null).map(f=>[f.id,f]));
+  const byName=new Map(reference.map(f=>[normalize(f),f]));
+  const matched=new Set(),highlights=[],sources=[];
+  for(const f of feats.owned){
+    const named=byName.get(normalize(f));
+    const entry=byId.get(f.id)??(named?.id==null?named:null);
+    if(entry)matched.add(entry);
+    if(!feats.legendary_ids?.includes(f.id))sources.push(entry?.source);
+    const changes=[];
+    f.stat_bonuses?.forEach((n,i)=>{
+      if(n>0)changes.push(['STR','DEX','CON','INT','WIS','CHA'][i]+' +'+n);
+    });
+    if(f.alignment)changes.push(f.alignment);
+    if(changes.length||entry?.changes?.length)highlights.push({
+      name:f.name,changes:changes.length?changes:entry.changes,
+      status:feats.equipped_ids?.includes(f.id)?'Equipped':'Unlocked'
+    });
+  }
+  for(const f of reference){
+    if(!matched.has(f)&&f.changes?.length)highlights.push({name:f.name,changes:f.changes,status:'Locked'});
+  }
+  const count=source=>!reference.length?null:sources.filter(s=>s===source).length+(sources.some(s=>!s)?'+':'');
+  return {total:feats.owned.length,available:reference.length?feats.owned.length+reference.length-matched.size:null,
+    gold:count('Gold Chest'),event:count('Event Bonus'),legendary:feats.legendary_ids?.length,highlights};
 }
 
 export function gearPreview(state,identity){
@@ -31,7 +52,7 @@ export function gearPreview(state,identity){
   const pigmentCounts=slots.every(g=>Number.isInteger(g.pigment))?
     pigments.map(([,bit])=>slots.filter(g=>g.pigment&bit).length):null;
   return {
-    slots,below,pigmentCounts,feats:unlocked(state.feats,identity?.feats),
+    slots,below,pigmentCounts,counters:state.lifetime_counters??[],feats:unlocked(state.feats,identity?.feats),
     average:items.length?Math.ceil(items.reduce((sum,g)=>sum+g.item_level,0)/items.length):null,
     floor:known?colors[ranks[0]]:null,
     mixed:known&&ranks[0]!==ranks[5]?ranks.map(r=>colors[r]):null,

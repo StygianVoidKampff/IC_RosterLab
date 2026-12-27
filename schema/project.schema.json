@@ -534,6 +534,26 @@
             "$ref": "#/$defs/gear"
           }
         },
+        "lifetime_counters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
         "empty_slots": {
           "type": "array",
           "items": {

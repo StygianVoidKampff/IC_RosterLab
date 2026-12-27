@@ -183,6 +183,7 @@ function PlanEditor({journal,data,accountId,event,reference,initialPlan,onReload
   function portraitActions(c,fixed=false){
     if(!c)return null;
     const championKey=eventChampionKey(c);
+    const id=findIdentity(reference,c)?.id??data.champions.find(item=>eventChampionKey(item)===championKey)?.id;
     return close=>{
       function jump(destination){
         close();
@@ -194,14 +195,15 @@ function PlanEditor({journal,data,accountId,event,reference,initialPlan,onReload
         }else onInspectChampion(c,true);
       }
       return <div className="gear-actions">
-        <button type="button" onClick={()=>jump('champions')}>View champion</button>
-        <button type="button" onClick={()=>jump('eligibility')}>Eligibility</button>
         {fixed?<span>New champion (fixed)</span>:<label>Event pick
           <select aria-label={`Event status for ${c.name}`} value={decisions[championKey]?.marking??'Unplanned'}
             onChange={e=>{mark(championKey,e.target.value);close();}}>
             {EVENT_MARKINGS.map(value=><option key={value} value={value} disabled={slots[0].fixed&&value==='New Champ'}>{eventMarkingLabel(value)}</option>)}
           </select>
         </label>}
+        <button type="button" onClick={()=>jump('champions')}>View champion</button>
+        <button type="button" onClick={()=>jump('eligibility')}>Eligibility</button>
+        {Number.isSafeInteger(id)&&id>0&&<a href={`https://ic.byteglow.com/champion/${id}`} target="_blank" rel="noopener noreferrer" title={`Byteglow champion #${id}`}>Byteglow ↗</a>}
       </div>;
     };
   }

@@ -45,5 +45,13 @@ test('Feat summary counts only unlocked feats and keeps missing source data unkn
   c.feats={owned:[{id:1,name:'One'},{id:2,name:'Two'},{id:3,name:'Three'}],legendary_ids:[3]};
   assert.equal(gearPreview(c).feats.gold,null);
   const p=gearPreview(c,{feats:[{name:'one',source:'Gold Chest'},{name:'Two',source:'Event Bonus'},{name:'Four',source:'Gold Chest'}]});
-  assert.deepEqual(p.feats,{total:3,gold:'1',event:'1',legendary:1});
+  assert.deepEqual(p.feats,{total:3,available:4,gold:'1',event:'1',legendary:1,highlights:[]});
+});
+
+test('Catalog IDs match renamed feats and separate active, owned and locked changes',()=>{
+  const c=champion();
+  c.feats={owned:[{id:1,name:'Strong',stat_bonuses:[1,0,0,0,0,0]},{id:2,name:'Turn',alignment:'Lawful Evil'}],equipped_ids:[1]};
+  const {feats}=gearPreview(c,{feats:[{id:1,name:'Strength'},{id:2,name:'Turn'},{id:3,name:'Agile',changes:['DEX +2']}]});
+  assert.equal(feats.available,3);
+  assert.deepEqual(feats.highlights.map(f=>[f.status,...f.changes]),[['Equipped','STR +1'],['Unlocked','Lawful Evil'],['Locked','DEX +2']]);
 });
