@@ -38,7 +38,7 @@ def main():
     defs['template']=obj(id=S,name=S,recipe=ref('recipe'))
     defs['instance']=scoped(template_id=S,name=S,recipe=ref('recipe'),status=enum('historical_pool','untested','tested','retired'))
     # Additive version metadata: legacy instances are implicitly version 1.
-    defs['instance']['properties'].update(version={'type':'integer','minimum':1},parent_instance_id=nullable(S),created_at=S,change_note=S,user_notes=S,notes_saved_at=S)
+    defs['instance']['properties'].update(archived=B,version={'type':'integer','minimum':1},parent_instance_id=nullable(S),created_at=S,change_note=S,user_notes=S,notes_saved_at=S)
     defs['measurement']=obj(metric=S,value=nullable(S))
     defs['test']=scoped(formation_instance_id=nullable(S),snapshot_id=nullable(S),label=S,kind=enum('historical_report','controlled_test','manual_benchmark'),occurred_at=nullable(S),potions=nullable(B),adventure=nullable(S),measurements=arr(ref('measurement')),source_note=S)
     defs['conclusion']=scoped(statement=S,status=enum('observed','promising','established','needs_retest','contradicted','retired'),confidence=enum('low','medium','high'),test_ids=arr(S),source_note=S)

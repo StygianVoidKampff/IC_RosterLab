@@ -29,12 +29,20 @@ function progress(current,max){
   return max!=null?current+'/'+max:current;
 }
 
+export function LifetimeStacks({counters}){
+  if(!counters?.length)return null;
+  return <div className="gear-line lifetime-stacks"><em>Lifetime stacks</em>
+    {counters.map(({label,value})=><span key={label}>{label} <strong>{value.toLocaleString()}</strong></span>)}
+  </div>;
+}
+
 function Details({preview,name,levels,pinned}){
   const {average,below,legendary,levels:total,shiny,golden,pigmentCounts,feats,slots,caps}=preview;
   return <>
     <header>{name} <span>iLvl {average??'—'}</span>
       {levels&&<small>Event {levels.before??'—'} → {levels.after??'—'}{levels.final?' (final)':''}</small>}
     </header>
+    <LifetimeStacks counters={preview.counters}/>
     <div className="gear-metrics">
       <div>Below Epic<strong>{progress(below?.length,6)}</strong></div>
       <div>Legendary<strong>{legendary}/6</strong></div>
@@ -43,7 +51,6 @@ function Details({preview,name,levels,pinned}){
       <div>Golden Epic<strong>{progress(golden,6)}</strong></div>
       <div>Capped<strong>{caps.length?caps.filter(g=>g.item_level>=g.item_level_cap).length+'/'+caps.length:'—'}</strong></div>
     </div>
-    {preview.counters.length>0&&<div className="gear-line"><em>Lifetime</em>{preview.counters.map(({label,value})=><span key={label}>{label} {value.toLocaleString()}</span>)}</div>}
     <div className="gear-line"><em>Pigments</em>{pigments.map(([label,bit,color],i)=><span key={bit}><b style={{background:color}}/>{label} {pigmentCounts?pigmentCounts[i]+'/6':'—'}</span>)}</div>
     <div className="gear-feats">
       <em title="Unlocked / known feats">Feats {progress(feats?.total,feats?.available)}</em>

@@ -88,8 +88,9 @@ test('Manual benchmarks are editable per saved version and preserve historical r
 
     assert.throws(()=>saveFormationBenchmark(file,{...input,bud_spike:'unknown'}),/Enter BUD Spike/);
 
-    assert.throws(()=>saveFormationBenchmark(file,{...input,average_dps:'',bud_spike:''}),/Enter Avg DPS or BUD Spike/);
+    assert.throws(()=>saveFormationBenchmark(file,{...input,average_dps:'',bud_spike:''}),/Enter Avg DPS, BUD Spike or Gems/);
 
+    for(const bad of ['-1','1e40','12,34'])assert.throws(()=>saveFormationBenchmark(file,{...input,gems_per_hour:bad}),/Enter Gems/);
     const saved=saveFormationBenchmark(file,input).saved;
 
     assert.throws(()=>saveFormationBenchmark(file,input),/Reload/);
@@ -105,6 +106,10 @@ test('Manual benchmarks are editable per saved version and preserve historical r
     assert.deepEqual(teamView(reloaded,'steam','The Art',{},'v1').tests,project.test_runs);
 
     assert.equal(reloaded.test_runs.length,2);
+    const farm=saveFormationBenchmark(file,{...input,expected_saved_at:edited.occurred_at,average_dps:'',bud_spike:'',gems_per_hour:'12,345.5'}).saved;
+    assert.equal(benchmark([farm]),'Gems/Hour 12345.5');
+    const legacy=saveFormationBenchmark(file,{...input,expected_saved_at:farm.occurred_at}).saved;
+    assert.equal(legacy.measurements.at(-1).value,'12345.5');
 
   }finally{
 

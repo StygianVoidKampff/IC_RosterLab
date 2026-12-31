@@ -8,7 +8,7 @@ import {isIPv4} from 'node:net';
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createWorker} from '../worker/index.mjs';
-import {saveFormationVersion,saveFormationBenchmark,createSquad,saveSquadNotes} from '../local/formation-store.mjs';
+import {saveFormationVersion,saveFormationBenchmark,createSquad,saveSquadNotes,setSquadArchive} from '../local/formation-store.mjs';
 import {savedEvents,createEventSync} from '../local/event-library.mjs';
 import {readGameAccount,saveGameAccount} from '../local/game-server-sync.mjs';
 import {protectLocalText,unprotectLocalText,createSyncArchiveStore} from '../local/sync-archive.mjs';
@@ -255,6 +255,13 @@ async function handleRequest(req,res){
         const v=fs.existsSync(vaultFile)?JSON.parse(fs.readFileSync(vaultFile,'utf8')):{};delete v[input.account_id];fs.writeFileSync(vaultFile,JSON.stringify(v));
       }else throw Error('Unknown connection type.');
       send(res,200,{saved:true});return;
+    }
+    if(url.pathname==='/api/local/squad-archive'&&req.method==='POST'){
+      try{
+        const {project,ids}=setSquadArchive(path.join(root,'private/project.json'),JSON.parse(body.toString()));
+        updateSavedData(project);send(res,200,{ids});
+      }catch(error){send(res,error.status??400,{error:error.status?error.message:'Could not update this squad.'});}
+      return;
     }
     if(['/api/local/squads','/api/local/squad-notes'].includes(url.pathname)&&req.method==='POST'){
       try{
