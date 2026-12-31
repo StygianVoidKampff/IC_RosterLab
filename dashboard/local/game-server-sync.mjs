@@ -44,7 +44,7 @@ export async function readGameAccount(credentials,{fetchPublic=fetch}={}){
   }
   const discovery=await call('getPlayServerForDefinitions');server=serverUrl(discovery.play_server);
   const user=await call('getuserdetails',{user_id:credentials.user_id,hash:credentials.hash});
-  const definitions=await call('getdefinitions',{supports_chunked_defs:'0',new_achievements:'1',challenge_sets_no_deltas:'0',filter:'hero_defines,legendary_effect_defines,hero_feat_defines'});
+  const definitions=await call('getdefinitions',{supports_chunked_defs:'0',new_achievements:'1',challenge_sets_no_deltas:'0',filter:'hero_defines,legendary_effect_defines,hero_feat_defines,loot_defines'});
   return {details:user.details,definitions,raw_response:user};
 }
 
@@ -56,6 +56,34 @@ function effectText(definition,level){
     const amount=base*2**(level-1);
     return Number.isFinite(amount)?effect.description.replace(/\$\(amount\)|\$amount\b/g,amount.toLocaleString('en-US',{maximumFractionDigits:4})):effect.description;
   }).join(' ');
+}
+
+// Only cumulative counters. Never infer a lifetime count from a reset or adventure field.
+const lifetimeFields=new Map([
+  [22,{'Humanoids':'zorbu_lifelong_hits_humanoid','Beasts':'zorbu_lifelong_hits_beast','Undead':'zorbu_lifelong_hits_undead','Aberrations':'zorbu_lifelong_hits_aberration'}],
+  [61,{'Persistent Focus':'JaheiraPersistentFocusStacks'}],
+  [102,{'Lost Memories':'naharas_lost_memories'}],
+  [126,{'Event tokens':'strongheart_event_token_collected'}],
+  [140,{Stars:'jangsao_star_collector_stacks'}],
+  [146,{Murder:'the_dark_urge_murder_stacks'}],
+  [148,{'Electrum chests':'diana_electrum_collected'}],
+  [152,{Scales:'bobby_scales_collected'}],
+  [153,{'Mortal Pawn':'kas_mortal_pawn_stacks_all_time'}],
+  [157,{'Corrupted gems':'eric_corrupted_gems_collected'}],
+  [160,{Reagents:'sheila_reagents_collected'}],
+  [163,{'Time Gate pieces':'hank_time_gate_pieces_collected'}],
+  [166,{Books:'cazrin_books_collected'}]
+]);
+
+export function lifetimeCounters(id,stats){
+  const counters=[];
+  for(const [label,key] of Object.entries(lifetimeFields.get(id)??{})){
+    const raw=stats?.[key];
+    if((typeof raw==='string'||typeof raw==='number')&&/^\d+$/.test(String(raw))&&Number.isSafeInteger(Number(raw))){
+      counters.push({label,value:Number(raw)});
+    }
+  }
+  return counters;
 }
 
 export function normalizeGameAccount(project,accountId,{details,definitions,archive_id},now=Date.now()){
@@ -101,6 +129,8 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
     const entry={id,name:def.english_name||def.name,seat,roles:null,portrait_url:`https://ic-img.byteglow.com/img/champions/${id}.png`,source_id:SERVER_SOURCE.id};
     next.champions.push(entry);catalog.set(id,entry);
   }
+  const caps=new Map((definitions.loot_defines??[]).filter(d=>Array.isArray(d.max_level))
+    .map(d=>[d.hero_id+'/'+d.slot_id+'/'+d.rarity,d.max_level]));
   const items=new Map();
   for(const item of details.loot){
     if(!owned.has(Number(item.hero_id)))continue;
@@ -119,9 +149,19 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
       }
       let legendary=null;
       if(leg){const level=integer(leg.level,1,100),definition=effects.get(integer(leg.effect_id,1));legendary={legendary_level:level,effect:effectText(definition,level),base_effect:effectText(definition,1)};}
-      return {slot,item_level:integer(item.enchant)+1,legendary};
+      const gearItem={slot,item_level:integer(item.enchant)+1,legendary};
+      for(const [key,min,max] of [['rarity',1,4],['gild',0,2],['pigment',0,15]]){
+        const value=String(item[key]);
+        if(/^\d+$/.test(value)&&Number(value)>=min&&Number(value)<=max)gearItem[key]=Number(value);
+      }
+      // The game stores enchantments from zero, including each finish's cap.
+      const cap=caps.get(identity.id+'/'+slot+'/'+gearItem.rarity)?.[gearItem.gild];
+      if(Number.isSafeInteger(Number(cap))&&Number(cap)>0)gearItem.item_level_cap=Number(cap)+1;
+      return gearItem;
     }).filter(Boolean);
     const state={id:identity.id,owned:true,gear,empty_slots:Array.from({length:6},(_,i)=>i+1).filter(slot=>!gear.some(g=>g.slot===slot))},hero=accountHeroes.get(identity.id);
+    const counters=lifetimeCounters(identity.id,details.stats);
+    if(counters.length)state.lifetime_counters=counters;
     if(Array.isArray(hero.unlocked_feats)&&Array.isArray(hero.active_feats)&&hero.feat_slots!=null&&Array.isArray(definitions.hero_feat_defines)){
       const legendaryIds=[...new Set((hero.legendary_feats??[]).map(id=>integer(id,1)))];
       const ownedIds=[...new Set([...hero.unlocked_feats.map(id=>integer(id,1)),...legendaryIds])],equippedIds=hero.active_feats.filter(id=>Number(id)>0).map(id=>integer(id,1));

@@ -97,3 +97,12 @@ test('Squad comparison uses owned feats, flags a missing required main and retai
   const row=result.variants[1].squads[0];assert.equal(row.percent,100);assert.equal(row.needsMain,true);assert.equal(row.mainOwned,false);
   assert.equal(compareEventSquads(data,'epic',event.champions[0],reference).formations.length,0);
 });
+
+test('Every event planner JSX component has a local binding, including both Eligibility views',async()=>{
+  // Bundling alone permits missing components as globals until a user opens the tab.
+  const {transform}=await import('esbuild');
+  const source=fs.readFileSync(new URL('./src/event-plan.jsx',import.meta.url),'utf8');
+  const tags=new Set(Array.from(source.matchAll(/<([A-Z]\w*)[\s/>]/g),match=>match[1]));
+  const bindings=[...tags].map(name=>name+' as check'+name);
+  await transform(source+'\nexport { '+bindings.join(', ')+' };',{loader:'jsx',format:'esm'});
+});

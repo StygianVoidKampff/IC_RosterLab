@@ -38,3 +38,12 @@ are stored so averages can be recomputed. Changes describe observed development,
 not proof that all gains came from event rewards.
 
 See `schema/event-journal.schema.json` and `dashboard/local/event-journal-store.mjs`.
+
+### Item levels in the event selector
+
+Selected champions show compact baseline-to-current average item levels in the top
+selector, whether event planning is expanded or collapsed. Values are rounded up,
+matching the journal. During the event the current value uses the selected account's
+latest saved roster; after End Event it uses the final capture. Missing baseline
+or gear values display a dash, never an assumed zero. Hover for the comparison
+source. Gains reflect all development between these snapshots, not only rewards.

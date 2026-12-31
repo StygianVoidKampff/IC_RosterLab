@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {readGameAccount,normalizeGameAccount,saveGameAccount} from './local/game-server-sync.mjs';
+import {lifetimeCounters,readGameAccount,normalizeGameAccount,saveGameAccount} from './local/game-server-sync.mjs';
 const project=JSON.parse(fs.readFileSync(new URL('../examples/project.json',import.meta.url),'utf8'));
 const hero=project.champions[0];
 const sample=()=>({details:{heroes:[{hero_id:hero.id,owned:'1'}],loot:Array.from({length:6},(_,i)=>({hero_id:hero.id,slot_id:i+1,enchant:i+10,rarity:4,gild:1})),stats:{multiplayer_points:'1200'},legendary_details:{legendary_items:{[hero.id]:{1:{level:4,effect_id:1}}}},newsletter_email:'private@example.test',hash:'never-export-me'},definitions:{hero_defines:[{id:hero.id,name:hero.name,seat_id:hero.seat}],legendary_effect_defines:[{id:1,effects:[{description:'All Champions +$amount%',effect_string:'global_dps_multiplier_mult,100'}]}]}});
@@ -149,4 +149,23 @@ test('Scales accept fractional balances without weakening other numeric validati
   }
   const input=sample();input.details.loot[0].enchant='12.5';
   assert.throws(()=>normalizeGameAccount(project,'steam',input),/invalid numeric/);
+});
+
+test('Gear retains only known finish, pigment mask, rarity and finish-specific iLvl cap',()=>{
+  const input=sample();
+  input.definitions.loot_defines=[{hero_id:hero.id,slot_id:1,rarity:4,max_level:[500,250,125]}];
+  Object.assign(input.details.loot[0],{gild:'2',pigment:'9',other:'ignored'});
+  const state=normalizeGameAccount(project,'steam',input).snapshot.champions.find(c=>c.id===hero.id);
+  const {legendary,...fields}=state.gear[0];
+  assert.deepEqual(fields,{slot:1,item_level:11,gild:2,pigment:9,rarity:4,item_level_cap:126});
+  assert.equal(state.gear[1].item_level_cap,undefined);
+  assert.equal(state.gear[1].pigment,undefined);
+});
+
+test('Lifetime progress requires a verified champion counter, never a run-only fallback',()=>{
+  const stats={jangsao_star_collector_stacks:'230',jangsao_star_collector_stacks_this_run:4,this_reset_torogar_zealot_stacks:100,naharas_lost_memories:'0'};
+  assert.deepEqual(lifetimeCounters(140,stats),[{label:'Stars',value:230}]);
+  assert.deepEqual(lifetimeCounters(102,stats),[{label:'Lost Memories',value:0}]);
+  assert.deepEqual(lifetimeCounters(69,stats),[]);
+  assert.deepEqual(lifetimeCounters(140,{jangsao_star_collector_stacks_this_run:30}),[]);
 });

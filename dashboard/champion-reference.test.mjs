@@ -33,3 +33,13 @@ test('Reference refresh coalesces concurrent reads and manual refresh bypasses i
   await loadChampionReference(bucket,{fetchPublic});assert.equal(calls,1);
   await loadChampionReference(bucket,{fetchPublic,force:true});assert.equal(calls,2);
 });
+
+test('Only published feat effects for stats or alignment become highlights',()=>{
+  const fixture=structuredClone(raw);
+  fixture.data[0].feats={normal:[{id:11,name:'Change',effects:['increase_ability_score,cha,2','change_hero_alignment_tag,lcneutral,good','other,private']}],spoilers:[{name:'Future'}]};
+  const [c]=normalizeWiki(fixture);
+  assert.equal(c.feats.length,1);
+  assert.deepEqual(c.feats[0].changes,['CHA +2','Neutral Good']);
+  assert.equal(c.feats[0].id,11);
+  assert.equal(JSON.stringify(c).includes('private'),false);
+});

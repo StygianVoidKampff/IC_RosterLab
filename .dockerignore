@@ -8,6 +8,7 @@
 !dashboard/src/**
 !dashboard/dist/**
 !dashboard/local/**
+dashboard/local/node_modules/
 !dashboard/worker/**
 !dashboard/vendor/**
 !dashboard/scripts/**

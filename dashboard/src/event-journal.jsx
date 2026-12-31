@@ -11,7 +11,7 @@ export function EventJournal({accountId,accountLabel,event,beforeCapture,onStatu
   const [open,setOpen]=useState(false),[journal,setJournal]=useState(null),[sources,setSources]=useState([]),[sourceId,setSourceId]=useState(''),[afterId,setAfterId]=useState(''),[eventOnly,setEventOnly]=useState(true),[changedOnly,setChangedOnly]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   async function load(){
     setError('');
-    try{const r=await fetch('/api/local/event-journal?'+new URLSearchParams({account_id:accountId,event_id:event.id})),value=await r.json();if(!r.ok)throw Error(value.error);setJournal(value.journal);setSources(value.sources);onStatus?.(journalProgress(value.journal));}
+    try{const r=await fetch('/api/local/event-journal?'+new URLSearchParams({account_id:accountId,event_id:event.id})),value=await r.json();if(!r.ok)throw Error(value.error);setJournal(value.journal);setSources(value.sources);onStatus?.(journalProgress(value.journal),value.journal);}
     catch(e){setError(e.message);}
   }
   useEffect(()=>{
@@ -31,7 +31,7 @@ export function EventJournal({accountId,accountLabel,event,beforeCapture,onStatu
       await beforeCapture();
       const r=await fetch('/api/local/event-journal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account_id:accountId,event_id:event.id,expected_revision:journal.revision,kind,...(kind==='baseline'&&sourceId?{snapshot_id:sourceId}:{})})}),value=await r.json();
       if(!r.ok)throw Error(value.error);
-      setJournal(value.journal);setSources(value.sources);onStatus?.(journalProgress(value.journal));setAfterId('');
+      setJournal(value.journal);setSources(value.sources);onStatus?.(journalProgress(value.journal),value.journal);setAfterId('');
     }catch(e){setError(e.message);}finally{setBusy(false);}
   }
   const after=journal?.after.find(c=>c.id===afterId)??journal?.after.at(-1),ended=!!journal?.after.length;

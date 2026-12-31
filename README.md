@@ -129,3 +129,11 @@ licenses.
 
 Full acknowledgements and third-party license links are available under
 **Settings > Credits & licenses** in the app.
+
+### Champion rankings
+
+The champion page and event portrait popup show [Tyredack's overall tier](https://docs.google.com/document/d/1R_exQd-hmfyY8nD0-DGeQtMZ9MqfowIPQKx_rR8u0jM/edit). Custom is reserved for personal rankings. Tyredack's tier is one creator's assessment.
+
+The local server checks the public Google Docs export daily and on manual refresh. It matches portraits in the first chart against local fingerprints by champion ID and reads the tier from the row. It sends no roster or credentials. Only the resulting ranks and sync metadata are cached. A dash indicates an unmatched champion. Cached indicates the latest check failed. Click the tier to see the source.
+
+New artwork needs a reviewed fingerprint in `dashboard/local/portrait-signatures.json`. The importer expects the current 11-column layout and S through F color bands. Layout changes, duplicate matches or fewer than 95% of known portraits matched trigger fallback to the previous successful import.

@@ -240,6 +240,25 @@
               "type": "null"
             }
           ]
+        },
+        "rarity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "gild": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "pigment": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "item_level_cap": {
+          "type": "integer",
+          "minimum": 1
         }
       },
       "required": [
@@ -513,6 +532,26 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/gear"
+          }
+        },
+        "lifetime_counters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "label",
+              "value"
+            ],
+            "additionalProperties": false
           }
         },
         "empty_slots": {
