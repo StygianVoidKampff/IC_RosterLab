@@ -1,0 +1,774 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC Telemetry • Farm & event desk</title>
+<script>const poolStore=/*STORE*/;
+
+try { document.documentElement.dataset.theme = poolStore.getItem('ic-theme') === 'light' ? 'light' : 'dark' }
+catch { document.documentElement.dataset.theme = 'dark' }
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#152e41;font:15px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}header{background:#102c3f;color:white}main,.top{width:min(1190px,94%);margin:auto;padding:24px 0}
+.top,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;gap:13px;align-items:center;font-size:22px;font-weight:650}
+nav{justify-content:start;margin-bottom:20px;border-bottom:1px solid #c9d7da}
+nav button{background:none;color:#536977;border-radius:0;border-bottom:3px solid transparent;padding:11px 14px}
+nav button.active{color:#006b61;border-color:#008576}
+h1,h2,p{margin:0 0 10px}h1{font-size:30px;letter-spacing:-1px}h2{font-size:19px}
+small,.muted{color:#4b6575;font-size:14px}header small{color:#b3d2df}
+article,.card{background:white;border:1px solid #dbe5e8;border-radius:14px;padding:21px;min-width:0}
+article{margin:16px 0}.grid,.cards,.form{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+.cards{grid-template-columns:repeat(4,1fr);margin:16px 0}.card{padding:16px 19px}
+.card strong{display:block;font-size:29px;letter-spacing:-.8px}.card:first-child{background:#006e65;color:white}.card:first-child small{color:#d1f2e9}
+input,select,button{font:inherit;padding:9px 12px;border:1px solid #bacbd0;border-radius:7px;background:white;color:#173347;max-width:100%}
+button{background:#12695f;color:white;border:0;font-weight:600;cursor:pointer}button:hover{filter:brightness(.89)}
+label{display:block;font-weight:600;font-size:14px}label input:not([type=checkbox]),label select{display:block;width:100%;margin-top:5px}
+input[type=checkbox]{accent-color:#00776b}.form{margin:14px 0}.notice,.tip{background:#fff1dc;border-left:4px solid #e39a37;border-radius:6px;padding:13px 16px;margin:14px 0}.tip{background:#e0f3ed;border-color:#008477}
+svg{max-width:100%;display:block}.scroll{overflow:auto;max-height:455px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:14px}
+td,th{padding:10px;border-bottom:1px solid #e1eaed}th{background:#f2f7f8;position:sticky;top:0}td:first-child,th:first-child{text-align:left}tr:hover{background:#eff9f8}.bad{color:#a23b13}
+a{color:#00695e}footer{margin:28px 0}summary{cursor:pointer}#chart svg{width:100%;min-width:620px}
+@media(max-width:800px){.grid{display:block}.cards{grid-template-columns:1fr 1fr}.card strong{font-size:23px}article{padding:14px}.form{grid-template-columns:1fr}nav{gap:0}nav button{padding:10px 7px;font-size:14px}}
+
+#chart svg{display:block;cursor:crosshair}
+#inspect{background:#eff6f6;border-radius:8px;padding:12px 16px;margin-top:12px;font-size:14px;line-height:1.8}
+#inspect:empty{display:none}
+#inspect span{display:inline-block;margin-right:18px}
+#inspect b{color:#075f59}
+#inspect .error,#caption b{color:#b52637}
+
+:root{--axis:#496575;--rule:#dbe6e9;--warning:#cc263e;--pace:#008477;--cursor:#183447;--edge:white}
+#theme{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;background:#193e53;border:1px solid #537486;color:#f0fafc;font-size:14px}
+#theme svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round}
+[data-theme=light] .sun,[data-theme=dark] .moon{display:none}
+:focus-visible{outline:3px solid #48b7f2;outline-offset:3px}
+:root[data-theme=dark]{color-scheme:dark;--axis:#aac2d2;--rule:#304353;--warning:#ff7181;--pace:#50dfc0;--cursor:#e5f5ff;--edge:#13222f}
+[data-theme=dark] body{background:#0b131d;color:#e2edf6}
+[data-theme=dark] header{background:#112333;border-bottom:1px solid var(--rule)}
+[data-theme=dark] :is(article,.card){background:#13222f;border-color:#293e50}
+[data-theme=dark] :is(nav,td,th){border-color:var(--rule)}
+[data-theme=dark] :is(small,.muted,nav button){color:var(--axis)}
+[data-theme=dark] nav button.active{color:var(--pace);border-color:var(--pace)}
+[data-theme=dark] :is(input,select){background:#0e1b27;border-color:#446074;color:#edf7fc}
+[data-theme=dark] input::placeholder{color:#98b1c3}
+[data-theme=dark] input[type=checkbox]{accent-color:var(--pace)}
+[data-theme=dark] button:not(nav button):not(#theme){background:#59d9bd;color:#082720}
+[data-theme=dark] .card:first-child{background:#10433f;border-color:#24756a}
+[data-theme=dark] .card:first-child strong,[data-theme=dark] a,[data-theme=dark] #inspect b{color:var(--pace)}
+[data-theme=dark] .card:first-child small{color:#bef0e5}
+[data-theme=dark] .notice{background:#392b1c;color:#ffe0ad}
+[data-theme=dark] .tip{background:#123638;border-color:var(--pace)}
+[data-theme=dark] :is(th,#inspect){background:#1d3242}
+[data-theme=dark] tr:hover{background:#1b3845}
+[data-theme=dark] :is(.bad,#inspect .error,#caption b){color:#ff909c}
+
+.zonePlot{max-height:450px;overflow:auto;margin-bottom:10px}
+.zoneRow{display:grid;grid-template-columns:42px 1fr 66px 67px;gap:10px;align-items:center;text-align:right;padding:6px 5px;font-size:13px}
+.zoneRow>:first-child{text-align:left}
+.zoneRow:first-child{position:sticky;top:0;background:var(--edge);border-bottom:1px solid var(--rule)}
+.zoneRow:first-child>:nth-child(2){text-align:left}
+.zoneRow:not(:first-child):hover{background:color-mix(in srgb,var(--pace) 9%,transparent)}
+.zoneMeasure{display:grid;grid-template-columns:1fr 63px;align-items:center}
+.zoneTrack,.zoneBar{height:12px;border-radius:3px;background:var(--rule)}
+.zoneBar{background:var(--pace)}
+@media(max-width:540px){.zoneRow{grid-template-columns:31px 1fr 51px 44px;gap:5px;font-size:12px;padding-inline:0}.zoneMeasure{grid-template-columns:1fr 54px}}
+ .metricLabel{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+.excluded{font-size:12px;color:#944608}
+.excluded summary{font-weight:600;white-space:nowrap}
+.excluded summary:hover{text-decoration:underline}
+.excluded[open]{flex-basis:100%}
+.excluded p{margin:5px 0;color:var(--axis);font-size:13px}
+[data-theme=dark] .excluded{color:#ffc579}
+#purchase p{margin:12px 0}
+#purchase button:disabled{opacity:.55;cursor:default}
+#purchaseStatus:not(:empty){margin-bottom:12px;color:var(--axis)}
+#purchase label{min-width:0}
+#purchaseForm{align-items:end;justify-content:flex-start}
+#purchaseForm strong{padding:9px 0}
+#saveFeedback:not(:empty){padding:8px 0;color:var(--axis)}
+#purchaseList button{padding:4px 9px;margin-left:5px;font-size:13px}
+#purchaseList .scroll{max-height:260px}
+#purchaseList th{z-index:1}
+
+main{width:min(1510px,95%);display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:20px}
+#ratios{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow:auto;grid-column:2;grid-row:1}
+#ratios article{margin:0;padding:16px;font-size:14px}
+#ratios summary{cursor:pointer;font-weight:650;font-size:17px;color:var(--pace)}
+#ratios h3{font-size:14px;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--rule)}
+#ratios .line{gap:4px;margin:4px 0}
+#ratios small{font-size:12px;display:block;margin-top:5px}
+#ratios input,#ratios select{width:100%;min-width:0;padding:7px}
+#ratios a{color:var(--pace)}
+#ratios .tip{margin:9px 0;padding:10px}
+#workspace{min-width:0}
+@media(max-width:1240px){main{display:block;width:min(1190px,94%)}#ratios{position:static;max-height:none;margin-bottom:14px}}
+
+#ratios #gemSlider{padding:0;margin:14px 0 8px;accent-color:var(--pace);cursor:pointer}
+#gemPresets,.ratioTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px}
+#gemPresets button{padding:5px 0;background:transparent;color:var(--axis);border:1px solid var(--rule)}
+#gemPresets button:hover,#gemPresets [aria-pressed=true]{color:var(--pace);border-color:var(--pace);background:color-mix(in srgb,var(--pace) 10%,transparent)}
+.ratioTiles{grid-template-columns:1fr 1fr;margin-top:12px}
+.ratioTiles>div{padding:9px;background:color-mix(in srgb,var(--pace) 8%,transparent);border-radius:8px;color:var(--axis);font-size:12px}
+.ratioTiles b{display:block;color:var(--pace);font-size:21px}
+.ratioTiles>div:nth-child(3){align-self:start}
+#ratios .packRewards{margin:5px -4px -4px;padding:6px;border-radius:6px;background:var(--edge);border:1px solid var(--rule)}
+#ratios .packRewards .line{margin:2px 0;gap:2px}
+#ratios .packRewards b{font-size:12px}
+#ratios #ratioNotes{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
+#ratios #ratioNotes summary{font-size:13px;color:var(--axis)}
+#ratioDetails>summary{margin-bottom:10px}
+header{display:none}main{padding:5px 0;width:98%}footer{display:none}</style>
+<header><div class="top"><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36"><path fill="#60e2c4" d="M18 1 34 12 18 35 2 12Z"/><path fill="none" stroke="#123949" stroke-width="2" d="M2 12h32M18 1l-7 11 7 22 7-22Z"/></svg>IC Telemetry</div><div class="line"><small id="stamp"></small><a href="docs/farm-setup.html" id="farmSetup" style="color:#8cf1d9" target="_blank" rel="noopener">Farm setup</a><button id="theme" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg><span id="themeName"></span></button></div></div></header>
+<main><aside id="ratios"><article><details id="ratioDetails" open>
+<summary>Gem calculator</summary>
+<div id="gemControls">
+<input type="range" min="0" max="250000" step="500" value="250000" id="gemSlider" aria-label="Gem budget">
+<div id="gemPresets"><button data-gems="5000">5k</button><button data-gems="25000">25k</button><button data-gems="100000">100k</button><button data-gems="250000">250k</button></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+<input id="ratioAmount" aria-label="Amount to convert" type="number" min="0" step="1" value="250000">
+<select id="ratioUnit" aria-label="Convert from"><option>Gems</option><option>Gold chests</option><option>Tokens</option><option value="Packs">Event Champ Pack</option></select></div>
+<div id="ratioOutput" aria-live="polite"></div>
+<details id="ratioNotes"><summary>Rates &amp; sources</summary>
+<small>Per pack, about <a href="https://www.reddit.com/r/idlechampions/comments/1rwadvh/" target="_blank" rel="noopener">16.5 total iLvls</a> across six slots and <a href="https://www.reddit.com/r/idlechampions/comments/x5chvd/" target="_blank" rel="noopener">0.16 epic drops</a>. Average iLvl assumes one champion. Epics include duplicates. Actual drops depend on pity and luck.</small>
+<small>500 gems per gold chest. Feats average 1 in 25 while eligible feats remain. Basic potions exclude Gem Hunter.</small>
+<div id="packRate"></div>
+<small>Use bounties during events.</small>
+<h3>Bounty contracts · tokens each</h3>
+<div class="line"><span>Tiny</span><b>12</b><span>Small</span><b>72</b></div>
+<div class="line"><span>Medium</span><b>576</b><span>Large</span><b>1,152</b></div>
+<h3>Blacksmithing · total item levels</h3>
+<div class="line"><span>Common / Uncommon</span><b>1 / 2</b></div>
+<div class="line"><span>Rare / Epic</span><b>6 / 24</b></div>
+<div class="line"><span>Legendary (gold)</span><b>120</b></div>
+<small>Levels spread across uncapped gear.</small>
+<small><a href="https://www.reddit.com/r/idlechampions/comments/o8dfur/" target="_blank" rel="noopener">Feats</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/x5chvd/" target="_blank" rel="noopener">Chest sample</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/yhphli/" target="_blank" rel="noopener">Bounties</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/1auxscr/" target="_blank" rel="noopener">Smithing</a></small>
+</details></details></article></aside><div id="workspace"><nav><button class="active" data-view="farm">Farm overview</button><button data-view="runs">Run history</button><button data-view="plan">Gems &amp; events</button></nav>
+<div id="snapshot"><div class="line tip"><div id="recent"></div><div class="line"><button id="purchaseToggle" aria-controls="purchase" aria-expanded="false">Log gold chests</button>
+<button id="smithToggle" aria-controls="eventPanel">Log blacksmithing</button>
+<button id="potToggle" aria-controls="eventPanel">Log potion</button></div></div>
+<article hidden id="eventPanel">
+<div class="line"><h2 id="eventTitle"></h2><button id="closeEvent">Close</button></div>
+<form class="line" id="eventForm" style="align-items:end;justify-content:flex-start">
+<label>Used at (local time)<input type="datetime-local" step="1" id="eventAt" required></label>
+<label><span id="subjectLabel"></span><input id="subject" required maxlength="80" pattern=".*\S.*"></label>
+<label id="qualityLabel">Contract type<select id="quality"><option>Gold</option><option>Tiny</option><option>Small</option><option>Medium</option><option>Large</option><option>Huge</option><option>Other</option></select></label>
+<label>Quantity<input id="eventQty" type="number" min="1" step="1" required></label>
+<label>Notes (optional)<input id="eventNotes" maxlength="160"></label>
+<button id="eventSave">Save marker</button></form>
+<p role="status" id="eventStatus"></p>
+<small>Saved in this browser, even between runs. Markers do not change G/H.</small>
+<div id="eventList"></div></article>
+<article hidden id="purchase">
+<div class="line"><h2>Gold chest purchase</h2><button id="dismissPurchase">Close</button></div>
+<form class="line" id="purchaseForm">
+<label>Purchased at (local time)<input type="datetime-local" step="1" id="boughtAt" required></label>
+<label>Regular gold chests<input id="quantity" type="number" min="1" step="1" required placeholder="Quantity"></label>
+<strong id="purchaseCost"></strong><button id="savePurchase">Save purchase</button>
+<button type="button" id="cancelEdit" hidden>Cancel edit</button></form>
+<p class="muted">Saved in this browser, even between sessions. Purchases do not change G/H. Use External spend in Run history only if a run recorded the deduction.</p>
+<div id="oldNote" hidden><button id="restoreNote">Load pending note</button></div>
+<div id="saveFeedback" role="status"></div>
+<div class="line"><h2>Purchase history</h2><small id="purchaseTotal"></small></div>
+<div id="purchaseList"></div>
+</article><div role="status" id="purchaseStatus"></div></div>
+<div id="filters" class="line"><select id="session" aria-label="Time range">
+<option value="1">Current day</option>
+<option value="7">Last week (7 days)</option>
+<option value="30">Last month (30 days)</option>
+<option value="90">90 days</option>
+<option value="all" selected>Lifetime</option>
+</select><label><input id="skip" type="checkbox" checked> Skip first runs</label><label><input id="stable" type="checkbox"> Before first failure</label></div>
+<section id="farm"><div id="metrics"></div><article><div class="line"><h2>Gems / hour</h2><div class="line"><select id="windowSize" aria-label="Rolling window"><option value="1">Per run</option><option value="6">6 runs</option><option value="12" selected>12 runs</option><option value="24">24 runs</option></select><button id="nextError">Next error</button></div></div><div id="chart" style="overflow:auto"></div><small id="caption"></small><div id="inspect"></div></article>
+<div class="grid"><article><h2>Stacking by closing zone</h2><div id="zones"></div></article><article><h2>What to test next</h2><div id="advice"></div></article></div>
+<article><h2>Settings comparison</h2><p class="muted">Selected runs grouped by addon settings, reset, stack zone and saved wait. Rates include failed runs and recovery where recorded. A question mark means the value was not recorded. Older runs predate addon tracking.</p><div id="compare"></div></article></section>
+<section id="runs" hidden><article><div class="line"><h2>Run ledger</h2><label><input type="checkbox" id="exceptions"> Exceptions only</label></div>
+<p class="muted">Expand a run to inspect worker events. Enter confirmed external gem spending on that run to reconcile the balance change. Leave unknown amounts blank.</p><div id="ledger"></div></article></section>
+<section id="plan" hidden><h1>Plan the next event</h1><p class="muted">Each Event Champ Pack gives one champion 1 gold chest and 2 silver chests. The planner funds one epic at a time, in priority order.</p>
+<div class="grid"><article><h2>01 &nbsp; Gem budget</h2><div class="form" id="budget"></div><p class="muted">Use the current in-game quote for 25 regular gold chests. Estimated tokens assume you redeem the bounty contracts during the event. Count unused contracts separately from tokens already claimed.</p></article>
+<article><h2>02 &nbsp; Event resources</h2><div id="event" class="form"></div><div id="forecast"></div></article></div>
+<article><div class="line"><h2>03 &nbsp; Champion priorities</h2><button id="add">+ Add champion</button></div>
+<p class="muted">Use the champion-specific gold chest counter. Enter 10 if unknown for a conservative budget. Only count unopened gold chests for this champion. Claim free rewards first.</p>
+<datalist id="names"></datalist><div id="champs"></div></article><article><h2>Recommended purchases</h2><div id="buy"></div></article>
+<details><summary>Planning assumptions and sources</summary><p>One Event Champ Pack supplies one champion gold and two silvers. The estimate budgets up to ten gold chests per subsequent epic. Early drops reduce costs. The default token yield is a community estimate, adjustable above. No feat count or epic outcome is inferred from your roster.</p>
+<a href="https://www.reddit.com/r/idlechampions/comments/1rwjkcd/help_a_newbie_understand_event_tokens/">Event Champ Packs</a> · <a href="https://www.reddit.com/r/idlechampions/comments/1rwadvh/conversion_rate_of_gold_chest_to_event_chests/">Contract yield</a></details></section>
+<footer class="muted">Local snapshot · Run Refresh.cmd to rebuild. Planner inputs and corrections stay in this browser when local storage is available. No purchases or farm changes.</footer></div></main>
+<script>const data=/*DATA*/;
+const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—'
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const sum=(a,f)=>a.reduce((v,x)=>v+f(x),0), key=r=>r.Session+' / '+r.Run
+let state={farmEvents:[],purchases:[],spend:{},inputs:{},champions:[{name:'',missing:1,pity:10,owned:0}]}
+try{Object.assign(state,JSON.parse(poolStore.getItem('ic-telemetry-1')||'{}'))}catch{}
+function save(){try{poolStore.setItem('ic-telemetry-1',JSON.stringify(state));return true}catch{return false}}
+function table(head,rows){
+ return '<div class="scroll"><table><thead><tr>'+head.split('|').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+}
+function groups(rows,f){
+ const m=new Map()
+ for(const r of rows){let k=f(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r)}
+ return [...m]
+}
+function spendFor(r){return state.spend[key(r)]??r.externalSpend}
+// One transaction can span successive balance samples. Keep exact totals
+// without manufacturing individual payouts or counting a partial window.
+const paired=new Map()
+const byKey=new Map(data.runs.map(r=>[key(r),r]))
+function pairCandidate(r,cost){
+ if(!r||r.GemsThisRun>=0)return null
+ const next=byKey.get(r.Session+' / '+(r.Run+1))
+ if(!next||next.GemsThisRun>=0||next.GemsThisRun==null||spendFor(next))return null
+ const total=r.GemsThisRun+next.GemsThisRun+Number(cost)
+ if(total<0||total>=Math.min(-r.GemsThisRun,-next.GemsThisRun))return null
+ return {first:r,last:next,total,label:'Runs #'+r.Run+' + #'+next.Run}
+}
+function refreshPairs(){
+ paired.clear()
+ for(const r of data.runs){
+  const end=state.purchaseEnds?.[key(r)]??r.throughRun
+  // A note may have been entered before the next summary existed.
+  const pending=end==null&&state.goldPurchases?.[key(r)]>0
+  if((!pending&&end!==r.Run+1)||!spendFor(r))continue
+  const pair=pairCandidate(r,spendFor(r))
+  if(pair){paired.set(r,pair);paired.set(pair.last,pair)}
+ }
+}
+function chestCount(r){
+ if(state.spend[key(r)]!=null&&!state.goldPurchases?.[key(r)]&&state.spend[key(r)]!==r.externalSpend)return 0
+ return state.goldPurchases?.[key(r)] || r.goldChests || 0
+}
+function chestLabel(r){
+ return fmt(chestCount(r))+' gold chests / '+fmt(chestCount(r)*500)+' gems spent'
+}
+function gain(r){
+ if(paired.has(r))return null
+ const n=r.GemsThisRun
+ if(n==null)return null
+ const value=n+Number(spendFor(r)||0)
+ return value<0?null:value
+}
+function elapsed(r){return r.RunTimeMs+r.RecoveryBeforeMs}
+function hasTime(r){return r.RunTimeMs!=null&&r.RecoveryBeforeMs!=null&&elapsed(r)>0}
+function valid(r){return gain(r)!=null&&hasTime(r)}
+function totals(rows){
+ const included=new Set(rows)
+ let gems=0,ms=0,count=0
+ for(const r of rows){
+  const p=paired.get(r)
+  if(p){
+   if(r!==p.first||!included.has(p.last)||!hasTime(r)||!hasTime(p.last))continue
+   gems+=p.total;ms+=elapsed(r)+elapsed(p.last);count+=2
+  }else if(valid(r)){gems+=gain(r);ms+=elapsed(r);count++}
+ }
+ return {gems,ms,excluded:rows.length-count}
+}
+function rate(rows){
+ const {gems,ms}=totals(rows)
+ return ms?gems*3600000/ms:NaN
+}
+const startEvent=r=>r.events.find(e=>e.kind==='RUN_START')||{}
+const addonLabel=e=>['levelUpEnabled','rngWaitingRoomEnabled'].map(k=>({'1':'On','0':'Off'})[e[k]]||'?').join(' / ')
+function dateRange(){
+ const days=$('session').value
+ if(days==='all')return ()=>true
+ const day=d=>d.toLocaleDateString('sv-SE')
+ const d=new Date(),end=day(d)
+ d.setDate(d.getDate()+1-Number(days))
+ const start=day(d)
+ return stamp=>stamp.slice(0,10)>=start&&stamp.slice(0,10)<=end
+}
+function selected(){
+ const includes=dateRange()
+ let a=data.runs.filter(r=>includes(r.Timestamp)&&(!$('skip').checked||r.Run!==1))
+ if($('stable').checked)a=groups(a,r=>r.Session).flatMap(([,rs])=>{let i=rs.findIndex(r=>r.Result!=='SUCCESS');return i<0?rs:rs.slice(0,i)})
+ return a
+}
+function chart(a){
+ const box=$('chart'), next=$('nextError'), n=a.length, w=+$('windowSize').value
+ const errors=a.map((r,i)=>r.Result!=='SUCCESS'||r.events.some(e=>e.kind==='FORCED_RESET')?i:-1).filter(i=>i>=0)
+ next.disabled=!errors.length
+ $('inspect').innerHTML=''
+ $('caption').innerHTML=''
+ if(!n){box.textContent='No runs in this selection.';return}
+ // Keep run spacing readable while reserving a labeled band for each long break.
+ const includes=dateRange()
+ const gaps=(data.breaks||[]).filter(g=>includes(g.start)&&includes(g.end)).map(g=>{
+  const next=a.findIndex(r=>r.Timestamp>=g.end.slice(0,19))
+  const minutes=Math.floor((Date.parse(g.end.replace(' ','T'))-Date.parse(g.start.replace(' ','T')))/60000)
+  return {...g,at:next<0?n:next,duration:Math.floor(minutes/1440)+'d '+Math.floor(minutes%1440/60)+'h '+minutes%60+'m'}
+ })
+ const cuts=new Set(gaps.map(g=>g.at))
+ let begin=0
+ const rates=a.map((r,i)=>{
+  if(cuts.has(i))begin=i
+  return (valid(r)||paired.has(r))?rate(a.slice(Math.max(begin,i-w+1),i+1)):NaN
+ })
+ // Leave room above the highest plotted rate for the event icons.
+ const peak=rates.reduce((m,v)=>Number.isFinite(v)?Math.max(m,v):m,0)
+ const step=Math.max(1000,Math.ceil(peak*1.3/5000)*1000)
+ const gapWidth=Math.min(185,510/Math.max(1,gaps.length)),dx=(1030-gaps.length*gapWidth)/n
+ const x=i=>65+(i+.5)*dx+gapWidth*gaps.filter(g=>g.at<=i).length,y=v=>265-240*v/(5*step)
+ gaps.forEach((g,j)=>g.left=65+g.at*dx+j*gapWidth)
+ const config=a.map(r=>[Number(r.events.find(e=>e.kind==='RUN_START')?.resetZone)||'?',r.StackZone,r.MinStackZone,r.TargetHaste,r.StackingRestartWaitMs,addonLabel(startEvent(r))])
+ const seconds=m=>m==null?'?':m/1000+'s'
+ let svg='<svg viewBox="0 0 1110 350" tabindex="0" aria-label="Gems per hour by run. Use left and right arrows to inspect." font-size="13" fill="var(--axis)">'
+ for(let j=0;j<=5;j++){
+  const h=y(j*step)
+  svg+='<path d="M65 '+h+'h1030" stroke="var(--rule)"/><text x="57" y="'+(h+4)+'" text-anchor="end">'+fmt(j*step)+'</text>'
+ }
+ for(const i of errors)svg+='<path d="M'+x(i)+' 19V266" stroke="var(--warning)" stroke-width="1.6" stroke-dasharray="5 5"/>'
+ for(const g of gaps){
+  const mid=g.left+gapWidth/2
+  svg+='<g class="farmBreak" fill="var(--axis)"><title>'+esc(g.start+' to '+g.end)+'</title><rect x="'+g.left+'" y="19" width="'+gapWidth+'" height="289" fill="var(--rule)" opacity=".58"/>'
+  if(gapWidth>110)svg+='<g text-anchor="middle"><text x="'+mid+'" y="132">No farm activity logged</text><text x="'+mid+'" y="160" font-size="19" font-weight="bold">'+g.duration+'</text><text x="'+mid+'" y="185">'+g.start.slice(5,10)+' to '+g.end.slice(5,10)+'</text></g>'
+  svg+='</g>'
+ }
+ let path=''
+ rates.forEach((v,i)=>{
+  if(!Number.isFinite(v))return
+  path+=(!cuts.has(i)&&Number.isFinite(rates[i-1])?'L':'M')+x(i)+' '+y(v)
+  if(n<60||cuts.has(i)||(!Number.isFinite(rates[i-1])&&!Number.isFinite(rates[i+1])))svg+='<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3" fill="var(--pace)"/>'
+ })
+ svg+='<path d="'+path+'" fill="none" stroke="var(--pace)" stroke-width="2.6" stroke-linejoin="round"/>'
+ const colors=new Map()
+ for(let i=0,end;i<n;i=end){
+  const c=config[i],id=c.join('|')
+  for(end=i+1;end<n&&!cuts.has(end)&&config[end].join('|')===id;end++){}
+  if(!colors.has(id))colors.set(id,['#235475','#557044','#73588d','#976023','#19746d'][colors.size%5])
+  const left=x(i)-dx/2,width=(end-i)*dx
+  svg+='<rect x="'+left+'" y="280" width="'+width+'" height="28" fill="'+colors.get(id)+'" stroke="var(--edge)"/>'
+  if(width>166)svg+='<text x="'+(left+width/2)+'" y="299" text-anchor="middle" fill="white">'+esc(c[0]+' / '+(c[1]??'?')+' / '+seconds(c[4]))+'</text>'
+ }
+ for(let j=0;j<Math.min(n,8);j++){
+  const i=Math.round(j*(n-1)/Math.max(1,Math.min(n,8)-1))
+  svg+='<text x="'+x(i)+'" y="332" text-anchor="'+(j===0?'start':i===n-1?'end':'middle')+'">'+esc(a[i].Timestamp.slice(5,16))+'</text>'
+ }
+ // Group purchases within the same chart column. Time placement is visual only.
+ const marks=new Map()
+ function mark(i,label){
+  if(!marks.has(i))marks.set(i,[])
+  marks.get(i).push(label)
+ }
+ a.forEach((r,i)=>{if(chestCount(r))mark(i,'Run '+r.Run+' / '+chestLabel(r))})
+ const times=a.map(r=>new Date(r.Timestamp.replace(' ','T')).getTime())
+ for(const entry of state.purchases){
+  const t=entry.time
+  if(!includes(new Date(t).toLocaleDateString('sv-SE')))continue
+  const after=times.findIndex(end=>end>=t)
+  const pos=after<0?n-.5:after-.5
+  mark(pos,localTime(t).replace('T',' ')+' / '+fmt(entry.count)+' gold chests / '+fmt(entry.count*500)+' gems spent')
+ }
+ const markers=[...marks].map(([i,labels])=>{
+  const label=esc(labels.join(' | '))
+  return '<path d="M'+x(i)+' 24V265" stroke="#cf8b25" stroke-dasharray="2 4" pointer-events="none"/><g data-chest="'+i+'" transform="translate('+x(i)+' 14)" style="cursor:pointer" role="img" aria-label="'+label+'"><title>'+label+'</title>'+
+   '<rect x="-14" y="-13" width="28" height="27" fill="transparent"/>'+
+   '<rect x="-11" y="-8" width="22" height="17" rx="4" fill="#924214" stroke="#492507" stroke-width="2"/>'+
+   '<path d="M-10 0H10M-7 -7V8M7 -7V8" stroke="#ffcd5a" stroke-width="2.5"/>'+
+   '<rect x="-3" y="-2" width="6" height="6" rx="1" fill="#ffe492" stroke="#542604"/></g>'
+ }).join('')
+ const upgrades=new Map()
+ for(const note of data.smithing||[]){
+  if(!includes(note.date))continue
+  const before=a.findIndex(r=>r.Session===note.previousSession&&r.Run===note.lastCompletedRunAtNotice)
+  const first=a.findIndex(r=>r.Timestamp.slice(0,10)>=note.date)
+  if(before<0&&(first!==0||data.runs.find(r=>r.Timestamp.slice(0,10)>=note.date)?.Session!==a[0].Session))continue
+  const gap=gaps.find(g=>note.date>=g.start.slice(0,10)&&note.date<=g.end.slice(0,10))
+  const pos=gap?gap.at-.5:before>=0?before+.5:-.5
+  const label=note.date+' / '+note.champion+' / '+fmt(note.goldBlacksmithContracts)+' gold blacksmithing contracts / Feywild Blade level '+fmt(note.slot2PreviousObservation)+' to '+fmt(note.slot2After)
+  upgrades.set(pos,[...(upgrades.get(pos)||[]),label])
+ }
+ const potions=new Map()
+ for(const event of state.farmEvents){
+  if(!includes(localTime(event.time)))continue
+  const after=times.findIndex(end=>end>=event.time)
+  const pos=(after<0?n:after)-.5
+  const group=event.kind==='smith'?upgrades:potions
+  group.set(pos,[...(group.get(pos)||[]),localTime(event.time).replace('T',' ')+' / '+eventLabel(event)])
+ }
+ function eventX(pos){
+  const gap=gaps.find(g=>g.at===pos+.5)
+  return gap?gap.left+gapWidth-16:x(pos)
+ }
+ const bottles=[...potions].map(([pos,labels])=>{
+  const px=eventX(pos),label=esc(labels.join(' | '))
+  return '<path d="M'+px+' 88V265" stroke="#a879ed" stroke-dasharray="4 3" pointer-events="none"/><g data-potion="'+pos+'" transform="translate('+px+' 74)" role="img" aria-label="'+label+'" style="cursor:pointer"><title>'+label+'</title><circle r="14" fill="#281940" stroke="#bf92ff"/><path d="M-3 -8v5a8 8 0 1 0 6 0v-5Z" fill="#9f50ed" stroke="#f0daff" stroke-width="1.5"/><path d="M-4 -9h8" stroke="#ffc976" stroke-width="3"/><circle cx="-3" cy="2" r="2" fill="white"/></g>'
+ }).join('')
+ const contracts=[...upgrades].map(([pos,labels])=>{
+  const px=eventX(pos)
+  const label=esc(labels.join(' | '))
+  return '<path d="M'+px+' 60V265" stroke="#e5a23b" stroke-dasharray="4 3" pointer-events="none"/><g data-contract="'+pos+'" transform="translate('+px+' 44)" role="img" aria-label="'+label+'" style="cursor:pointer"><title>'+label+'</title><circle r="14" fill="#302214" stroke="#ffbf4e"/><image href="data:image/png;base64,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" x="-13" y="-13" width="26" height="26"/></g>'
+ }).join('')
+ box.innerHTML=svg+'<path id="cursorLine" stroke="var(--cursor)" d="M0 18V310"/><circle id="dot" r="5" fill="var(--pace)" stroke="var(--edge)" stroke-width="2"/>'+markers+contracts+bottles+'</svg>'
+ $('caption').innerHTML='<b>Red dashes · failures or forced resets</b> &nbsp; Band · reset zone / stack zone / wait. Hover to inspect, click to pin or release. Use ← → to step through runs.'
+ if(gaps.length)$('caption').append(' Shaded breaks (24h+) are compressed. Rolling G/H restarts after each break. ')
+ if(bottles)$('caption').append(' Select a vial for potion details.')
+ if(contracts)$('caption').append(' Select the gold scroll for the equipment upgrade.')
+ if(markers)$('caption').append(' Select a chest for purchase details.')
+ if(a.some(r=>paired.has(r)))$('caption').append(' Shared purchases count only when both runs are included. Individual payouts are unknown.')
+ const plot=box.querySelector('svg')
+ let current=-1,pinned=false,contract=false
+ function show(i,isContract=false){
+  contract=isContract
+  current=i
+  if(typeof i==='object'){
+   $('cursorLine').setAttribute('transform','translate(-20 0)')
+   $('dot').setAttribute('transform','translate(0 -20)')
+   $('inspect').innerHTML='<b>No logged farm activity for '+i.duration+'</b><br>Last event '+esc(i.start.slice(0,19))+' &middot; Resumed '+esc(i.end.slice(0,19))+'<br>Excluded from measured time and G/H.'
+   return
+  }
+  if(contract||!Number.isInteger(i)||marks.get(i)?.length>1){
+   const [title,group]=contract==='pot'?['Potion use',potions]:contract?['Equipment upgrade',upgrades]:['Gold chest purchases',marks]
+   $('cursorLine').setAttribute('transform','translate('+(contract?eventX(i):x(i))+' 0)')
+   $('dot').setAttribute('transform','translate(0 -20)')
+   $('inspect').innerHTML='<b>'+title+'</b><br>'+group.get(i).map(esc).join('<br>')
+   return
+  }
+  const r=a[i],c=config[i],v=rates[i],error=errors.includes(i)
+  $('cursorLine').setAttribute('transform','translate('+x(i)+' 0)')
+  $('dot').setAttribute('transform','translate('+x(i)+' '+(Number.isFinite(v)?y(v):-20)+')')
+  const sb=r.events.filter(e=>e.deltaSB!=null).map(e=>fmt(Number(e.deltaSB))).join(' / ')||'?'
+  const fields=items=>items.map(([label,value])=>'<span>'+label+' <b>'+esc(value)+'</b></span>').join('')
+  $('inspect').innerHTML='<strong class="'+(error?'error':'')+'">'+(pinned?'Pinned · ':'')+esc(r.Timestamp)+' · Run '+fmt(r.Run)+(error?' · '+esc(r.CloseReason||r.Result):'')+'</strong><br>'+
+   (paired.has(r)?'<b>'+paired.get(r).label+' combined: '+fmt(paired.get(r).total)+' gems / '+fmt(rate([paired.get(r).first,paired.get(r).last]))+' G/H</b><br>':'')+
+   (chestCount(r)?'<b>'+chestLabel(r)+'</b><br>':'')+fields([['Run G/H',fmt(rate([r]))],...(w>1?[['Rolling G/H',fmt(v)]]:[]),['Gems',paired.has(r)?'shared':valid(r)?fmt(gain(r)):'excluded'],['Time incl. recovery',r.RunTimeMs==null||r.RecoveryBeforeMs==null?'?':(elapsed(r)/60000).toFixed(2)+' min'],['End zone',fmt(r.Zone)],['SB gain',sb]])+'<br>'+
+   fields([['Reset',c[0]],['Stack',fmt(c[1])],['Min stack',fmt(c[2])],['Target haste',fmt(c[3])],['Wait',seconds(c[4])],['Starting haste',fmt(r.HasteStart)],['Retries',fmt(r.StackRetry)],['LevelUp / RNG',addonLabel(startEvent(r))]])
+ }
+ function index(e){
+  const bottle=e.target.closest('[data-potion]')
+  if(bottle)return Number(bottle.dataset.potion)
+  const upgrade=e.target.closest('[data-contract]')
+  if(upgrade)return Number(upgrade.dataset.contract)
+  const marker=e.target.closest('[data-chest]')
+  if(marker)return Number(marker.dataset.chest)
+  const rect=plot.getBoundingClientRect()
+  const px=(e.clientX-rect.left)*1110/rect.width
+  const gap=gaps.find(g=>px>=g.left&&px<g.left+gapWidth)
+  if(gap)return gap
+  const offset=gapWidth*gaps.filter(g=>px>=g.left+gapWidth).length
+  return Math.min(n-1,Math.max(0,Math.floor((px-65-offset)/dx)))
+ }
+ const markerKind=e=>e.target.closest('[data-potion]')?'pot':!!e.target.closest('[data-contract]')
+ plot.onpointermove=e=>{const i=index(e),upgrade=markerKind(e);if(!pinned&&e.pointerType!=='touch'&&(i!==current||upgrade!==contract))show(i,upgrade)}
+ plot.onclick=e=>{const i=index(e);const upgrade=markerKind(e);pinned=!pinned||i!==current||contract!==upgrade;show(i,upgrade)}
+ plot.onkeydown=e=>{
+  if(e.key==='Escape'){pinned=false;show(current,contract);return}
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault();pinned=true;show(Math.min(n-1,Math.max(0,e.key==='ArrowLeft'?Math.ceil(current.at!=null?current.at-.5:current)-1:Math.floor(current.at!=null?current.at-.5:current)+1)))
+ }
+ next.onclick=()=>{pinned=true;show(errors.find(i=>i>(current.at??current))??errors[0])}
+ show(n-1)
+}
+function drawZones(stacks){
+ const box=$('zones')
+ const rows=groups(stacks.filter(x=>Number.isFinite(x.zone)&&Number.isFinite(x.sb)),x=>x.zone)
+  .sort(([a],[b])=>a-b)
+  .map(([zone,s])=>({zone,n:s.length,avg:sum(s,x=>x.sb)/s.length,zero:s.filter(x=>x.sb===0).length}))
+ if(!rows.length){box.textContent='No paired stack events.';return}
+ const peak=Math.max(1,...rows.map(r=>Math.abs(r.avg)))
+ box.innerHTML='<div class="zonePlot"><div class="zoneRow muted"><span>Zone</span><span>Average SB gained</span><span>Attempts</span><span>Zero gain</span></div>'+
+ rows.map(r=>'<div class="zoneRow"><strong>'+r.zone+'</strong><div class="zoneMeasure"><div class="zoneTrack"><div class="zoneBar" style="width:'+100*Math.abs(r.avg)/peak+'%"></div></div><b>'+fmt(r.avg)+'</b></div><span>'+fmt(r.n)+'</span><span class="'+(r.zero?'bad':'muted')+'">'+fmt(r.zero)+'</span></div>').join('')+
+ '</div><small>Each bar shows mean Steelbones gained per stacking attempt, including zero gains. Zones with few attempts are less reliable.</small>'
+}
+function render(){
+ refreshPairs()
+ const a=selected(),v=totals(a),fail=a.filter(r=>r.Result==='FAIL'),bad=v.excluded
+ const cards=[['Gems / hour',fmt(rate(a))],['Measured gems',fmt(v.gems)],['Measured time',(v.ms/3600000).toFixed(2)+' h'],['Failures / runs',fail.length+' / '+a.length]]
+ parent.postMessage({type:'pace',stats:{rate:v.ms?v.gems*3600000/v.ms:null,gems:v.gems,ms:v.ms,count:a.length,excluded:v.excluded,failures:fail.length}},'*')
+ const latest=data.latest
+ const note=latest?'Unfinished run #'+esc(latest.run)+' &middot; Last zone '+esc(latest.zone||'?')+' &middot; '+esc(latest.time.slice(0,19))+' &middot; LevelUp / RNG '+addonLabel(latest):'Last completed run '+esc(data.runs.at(-1).Timestamp)
+ $('recent').innerHTML='<div><b>'+note+'</b><br><small>Snapshot only. Unfinished runs are excluded from G/H.</small></div>'
+ const excluded=bad?'<details class="excluded"><summary>'+bad+(bad===1?' run':' runs')+' excluded</summary><p>Unresolved spending, incomplete purchase pairs or missing data exclude these runs from gem totals, G/H and measured time. Failures still count. Check spending in Run history.</p></details>':''
+ $('metrics').innerHTML='<div class="cards">'+cards.map(([s,n],i)=>'<div class="card"><div class="metricLabel"><small>'+s+'</small>'+(i===1?excluded:'')+'</div><strong>'+n+'</strong></div>').join('')+'</div>'
+ if(!a.length)$('metrics').innerHTML+='<div class="notice">No completed runs match. Try clearing Skip first runs or Before first failure.</div>'
+ chart(a)
+ let stacks=[]
+ for(let r of a){
+  let close
+  for(let e of r.events){
+   if(e.kind==='GAME_CLOSE')close=e.reason==='StackRestart'?e:null
+   if(e.kind==='RECOVERY_END'&&close){if(e.deltaSB!=null)stacks.push({zone:+close.zone,sb:+e.deltaSB});close=null}
+  }
+ }
+ drawZones(stacks)
+ const low=fail.filter(r=>r.HasteStart!=null&&r.HasteStart<2000)
+ $('advice').innerHTML='<b>'+low.length+' failures started below 2,000 haste.</b><p>'+(low.length?'Check the preceding forced resets before changing stacking thresholds. A low-haste start can follow an interrupted adventure.':'Compare effective GPH across equal-length trials. Keep the reset and potion status fixed when testing a new wait.')+'</p><p>For a short bonus window, favor a proven configuration. Your frozen baseline is reset 650, stack 638, minimum 500, target 10,000 and 9.02 s. Track the post-potion period separately.</p><small>2,000 is a diagnostic flag, not a game threshold.</small>'
+ $('compare').innerHTML=table('LevelUp / RNG|Reset / stack / wait (ms)|Runs|Failed|Avg run|GPH|Excluded',groups(a,r=>[addonLabel(startEvent(r)),[Number(startEvent(r).resetZone)||'?',r.StackZone,r.StackingRestartWaitMs].join(' / ')].join('|')).map(([k,s])=>[...k.split('|').map(esc),s.length,s.filter(r=>r.Result==='FAIL').length,fmt(sum(s,r=>r.RunTimeMs)/s.length/1000)+' s',fmt(rate(s)),totals(s).excluded]))
+ ledger();compute()
+}
+function ledger(){
+ let a=selected().reverse().filter(r=>!$('exceptions').checked||r.Result!=='SUCCESS'||r.StackRetry||r.Rollbacks||r.GemsThisRun<0||!valid(r))
+ $('ledger').innerHTML=table('Run & events|Time|LevelUp / RNG|Result|Zone|Net gems|External spend|Adjusted|Retry',a.map(r=>[
+ '<details><summary>#'+r.Run+'</summary>'+esc(r.CloseReason)+r.events.map(e=>'<br>'+esc(e.time.slice(11)+' '+e.kind+' '+Object.entries(e).filter(([k])=>!['time','kind'].includes(k)).map(([k,v])=>k+'='+v).join(' '))).join('')+'</details>',esc(r.Timestamp),addonLabel(startEvent(r)),esc(r.Result),r.Zone,fmt(r.GemsThisRun),'<input type="number" min="0" aria-label="External spend for run '+r.Run+'" style="width:126px" data-key="'+esc(key(r))+'" value="'+esc(spendFor(r))+'">',paired.has(r)?paired.get(r).label+' shared':fmt(gain(r)),r.StackRetry]))
+}
+$('ledger').onchange=e=>{let x=e.target;if(!x.dataset.key)return;const pair=paired.get(byKey.get(x.dataset.key));if(pair&&pair.last===byKey.get(x.dataset.key)){x.value='';$('purchaseStatus').textContent='First edit the shared correction on run #'+pair.first.Run+'.';return}
+ if(state.goldPurchases)delete state.goldPurchases[x.dataset.key];if(pair&&Number(x.value)!==Number(spendFor(pair.first))){state.purchaseEnds??={};state.purchaseEnds[x.dataset.key]=0}state.spend[x.dataset.key]=Math.max(0,Math.floor(+x.value));save();render()}
+$('stamp').textContent='Last completed run   '+data.runs.at(-1).Timestamp
+$('windowSize').onchange=()=>chart(selected())
+for(let id of ['session','skip','stable','exceptions'])$(id).onchange=render
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b))
+ document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==b.dataset.view)
+ $('snapshot').hidden=b.dataset.view==='plan'
+ $('filters').hidden=b.dataset.view==='plan'
+})
+const fields=[
+ ['balance','Current gems',0],['reserve','Keep for skins or cores',0],
+ ['hours','Farm hours left on potion',16],['gph','Boosted GPH override',0],
+ ['tokens','Event tokens on hand',0],['contracts','Tokens from saved contracts',0],
+ ['yield25','Tokens per 25 regular golds',4237],['price','Tokens per Event Champ Pack',7500]]
+const num=x=>Math.max(0,Math.floor(Number(x)||0))
+fields.forEach(([id,label,init],i)=>{
+ $(i<4?'budget':'event').insertAdjacentHTML('beforeend','<label>'+label+'<input type="number" id="'+id+'" min="0" value="'+num(state.inputs[id]??init)+'"></label>')
+ $(id).oninput=()=>{state.inputs[id]=num($(id).value);save();compute()}
+})
+$('names').innerHTML=(Array.isArray(data.names)?data.names:[]).map(n=>'<option value="'+esc(n)+'"></option>').join('')
+function edit(){
+ $('champs').innerHTML=table('Order|Champion|Missing epics|Golds to next epic|Golds owned|Move',state.champions.map((c,i)=>[i+1,...Object.keys(c).map(k=>'<input data-i="'+i+'" data-field="'+k+'" aria-label="'+k+' '+(i+1)+'" '+(k==='name'?'list="names" placeholder="Champion name"':'type="number" min="'+(k==='pity'?1:0)+'" '+(k==='owned'?'':'max="'+(k==='missing'?6:10)+'"')+' style="width:84px"')+' value="'+esc(c[k])+'">'),(i?'<button data-up="'+i+'">Up</button>':'')+' <button data-remove="'+i+'">Remove</button>']))
+ save();compute()
+}
+$('add').onclick=()=>{state.champions.push({name:'',missing:1,pity:10,owned:0});edit()}
+$('champs').oninput=e=>{
+ const {i,field}=e.target.dataset
+ if(field){state.champions[i][field]=field==='name'?e.target.value:num(e.target.value);save();compute()}
+}
+$('champs').onclick=e=>{
+ const {up,remove}=e.target.dataset
+ if(up!=null){let a=state.champions;a.splice(up-1,0,a.splice(up,1)[0]);edit()}
+ if(remove!=null){state.champions.splice(remove,1);edit()}
+}
+$('ratioDetails').open=!matchMedia('(max-width:1240px)').matches
+$('ratioAmount').oninput=$('ratioUnit').onchange=updateRatios
+$('gemSlider').oninput=()=>{
+ $('ratioAmount').value=$('gemSlider').value
+ updateRatios()
+}
+$('gemPresets').onclick=e=>{
+ if(!e.target.dataset.gems)return
+ $('ratioAmount').value=e.target.dataset.gems
+ updateRatios()
+}
+function updateRatios(){
+ const amount=num($('ratioAmount').value),unit=$('ratioUnit').value
+ $('gemControls').hidden=unit!=='Gems'
+ const slider=$('gemSlider')
+ slider.max=Math.max(250000,Math.ceil(amount/250000)*250000)
+ slider.value=amount
+ for(const button of $('gemPresets').children)button.setAttribute('aria-pressed',String(+button.dataset.gems===amount))
+ const yield25=num($('yield25').value),price=num($('price').value)
+ const row=(label,value)=>'<div class="line"><span>'+label+'</span><b>'+value+'</b></div>'
+ $('packRate').innerHTML=row('25 golds',yield25?'~'+fmt(yield25)+' tokens':'Set yield')+
+  row('1 Event Champ Pack',price?fmt(price)+' tokens':'Set price')
+ const target=unit==='Tokens'||unit==='Packs'
+ if(!yield25||!price){
+  $('ratioOutput').textContent='Set positive token and pack rates in Gems & events.'
+  return
+ }
+ const needed=unit==='Packs'?amount*price:amount
+ const chests=target?Math.ceil(needed*25/yield25):unit==='Gems'?Math.floor(amount/500):amount
+ const tokens=chests*yield25/25
+ // Community sample: a guaranteed bounty and misc roll, plus a wildcard split three ways.
+ const rolls=chests*4/3
+ const tile=(name,value,detail='')=>'<div>'+name+'<b>'+value+'</b>'+detail+'</div>'
+ const packs=Math.floor(tokens/price)
+ const decimal=v=>v.toLocaleString('en-US',{maximumFractionDigits:1})
+ const rewards='<div class="packRewards">Est. rewards'+
+  row('iLvls','+'+decimal(packs*16.5))+row('Avg. iLvl','+'+decimal(packs*16.5/6))+
+  row('Epics',decimal(packs*.16))+'</div>'
+ const feats=chests/25
+ $('ratioOutput').innerHTML=(unit==='Gems'?'':row(target?'Est. gem cost':'Gem cost',fmt(chests*500)))+
+  '<div class="ratioTiles">'+tile('Gold chests',fmt(chests))+tile('Avg. feats',feats.toLocaleString('en-US',{maximumFractionDigits:2}))+
+  tile('Est. tokens',fmt(Math.floor(tokens)))+tile('Event Champ Packs',fmt(packs),rewards)+'</div>'+
+  '<small>'+fmt(price)+' tokens per Event Champ Pack &middot; 1 gold + 2 silver chests for one event champion.</small>'+
+  '<h3>Average drops</h3>'+row('Bounty contracts',fmt(rolls))+row('Blacksmith contracts',fmt(rolls*.16))+
+  row('Basic potions',fmt(rolls*.80))+row('Speed included',fmt(rolls*.16))+
+  '<small>1 feat per 25 golds on average, while available.</small>'
+}
+function compute(){
+ updateRatios()
+ const n=id=>num($(id).value),gph=n('gph')||rate(selected())||0
+ const available=Math.max(0,n('balance')-n('reserve')),future=gph*Math.min(48,n('hours'))
+ const tokens=n('tokens')+n('contracts'),cost=n('price'),yield25=n('yield25')
+ $('forecast').innerHTML='<div class="tip"><b>'+fmt(available)+' gems available now</b><br>Up to '+fmt(Math.floor(available/12500)*25)+' regular golds in 25-chest batches.<br>Projected additional gems: '+fmt(future)+' at '+fmt(gph)+' GPH.</div><small>0 override uses the selected farm data. Default forecast assumes two 8-hour farming nights, capped at 48 hours. Future gems are excluded from today’s budget.</small>'
+ const cs=state.champions.filter(c=>c.name.trim())
+ if(!cs.length||!cost||!yield25||cs.some(c=>c.pity<1||c.pity>10||c.missing>6)||new Set(cs.map(c=>c.name.trim().toLowerCase())).size!==cs.length){
+  $('buy').textContent='Enter a unique name for each target, 0–6 missing epics, 1–10 golds to the next epic, and positive token rates. Only include eligible event champions.';return
+ }
+ let left=tokens+Math.floor(available/12500)*yield25,need=0,first=0,focus=''
+ const rows=cs.map(c=>{
+  const next=c.missing?Math.max(0,c.pity-c.owned):0
+  const packs=c.missing?Math.max(0,c.pity+10*(c.missing-1)-c.owned):0
+  const funded=Math.min(packs,Math.floor(left/cost))
+  left-=funded*cost;need+=packs
+  if(!focus&&c.missing){first=next;focus=c.name}
+  return [esc(c.name),next,packs,fmt(packs*cost),funded]
+ })
+ const batches=packs=>Math.ceil(Math.max(0,packs*cost-tokens)/yield25)
+ const now=Math.min(batches(first),Math.floor(available/12500))
+ const attainable=Math.min(first,Math.floor((tokens+now*yield25)/cost))
+ let advice=!focus?'All listed targets are complete. Keep your gems.':
+  'Start with '+esc(focus)+'. '+(first===0?'Open your saved champion golds first.':(now?'Budget '+fmt(now*12500)+' gems for '+fmt(now*25)+' regular golds in 25-chest batches. ':'No regular golds in this budget. ')+
+  'Use up to '+attainable+' Event Champ Packs'+(attainable<first?' (partial funding)':'')+'.')
+ $('buy').innerHTML='<div class="tip"><b>'+advice+'</b> Open champion golds one at a time. Stop at the next epic and update the counters.</div>'+table('Champion|Event Champ Packs to next|Event Champ Packs to finish|Tokens to finish|Affordable Event Champ Packs',rows)+
+ '<p>All purple budget · '+fmt(need)+' Event Champ Packs · '+fmt(need*cost)+' tokens. Estimated extra regular golds: '+fmt(batches(need)*25)+' ('+fmt(batches(need)*12500)+' gems). Remaining gem shortfall: '+fmt(Math.max(0,batches(need)*12500-available))+'.</p><small>Affordable Event Champ Packs allocate the full spendable budget in order. Token yield varies. Use actual contract rewards before committing event tokens.</small>'
+}
+edit();render()
+
+
+
+function syncTheme(){
+ const dark=document.documentElement.dataset.theme==='dark'
+ $('themeName').textContent=dark?'Light mode':'Dark mode'
+}
+$('theme').onclick=()=>{
+ const root=document.documentElement
+ root.dataset.theme=root.dataset.theme==='dark'?'light':'dark'
+ try{poolStore.setItem('ic-theme',root.dataset.theme)}catch{}
+ syncTheme()
+}
+syncTheme()
+
+
+function localTime(time){
+ const d=new Date(time)
+ return new Date(time-d.getTimezoneOffset()*60000).toISOString().slice(0,19)
+}
+let editing=null,loadingNote=false
+function previewPurchase(){
+ const count=$('quantity').valueAsNumber
+ const ok=Number.isSafeInteger(count)&&count>0&&Number.isSafeInteger(count*500)
+ $('purchaseCost').textContent=ok?fmt(count*500)+' gems':'500 gems each'
+ $('savePurchase').disabled=!ok
+}
+function purchaseHistory(){
+ const legacy=data.runs.filter(chestCount).map(r=>({
+  time:new Date(r.Timestamp.replace(' ','T')).getTime(),count:chestCount(r),run:r.Run
+ }))
+ const entries=[...state.purchases,...legacy].sort((a,b)=>b.time-a.time)
+ const count=sum(entries,e=>e.count)
+ $('purchaseTotal').textContent=fmt(count)+' chests / '+fmt(count*500)+' gems'
+ $('purchaseList').innerHTML=entries.length?table('Local time|Gold chests|Gems spent|Record',entries.map(e=>[
+  localTime(e.time).replace('T',' '),fmt(e.count),fmt(e.count*500),
+  e.id?'<button data-edit="'+esc(e.id)+'">Edit</button><button data-remove="'+esc(e.id)+'">Remove</button>':'Run #'+e.run+' (end time)'
+ ])):'No purchases recorded.'
+ $('oldNote').hidden=!state.pendingGold
+ if(state.pendingGold)$('restoreNote').textContent='Load pending note ('+fmt(state.pendingGold.count)+' chests)'
+}
+function resetForm(entry){
+ editing=entry?.id??null
+ loadingNote=entry===state.pendingGold&&!!entry
+ $('boughtAt').value=localTime(entry?.time??Date.now())
+ $('quantity').value=entry?.count??''
+ $('savePurchase').textContent=editing?'Save changes':'Save purchase'
+ $('cancelEdit').hidden=!entry
+ previewPurchase()
+}
+function openPurchase(open){
+ if(open)$('eventPanel').hidden=true
+ $('purchase').hidden=!open
+ $('purchaseToggle').setAttribute('aria-expanded',String(open))
+ if(open){
+  $('saveFeedback').textContent=''
+  purchaseHistory()
+  resetForm()
+  $('quantity').focus()
+ }
+}
+function commitPurchases(entries,message){
+ const previous=state.purchases,note=state.pendingGold
+ state.purchases=entries
+ if(loadingNote)delete state.pendingGold
+ if(!save()){
+  state.purchases=previous
+  if(note)state.pendingGold=note
+  $('saveFeedback').textContent='Storage unavailable. Nothing saved.'
+  return
+ }
+ $('saveFeedback').textContent=message
+ resetForm()
+ purchaseHistory()
+ chart(selected())
+}
+$('quantity').oninput=previewPurchase
+$('purchaseToggle').onclick=()=>openPurchase($('purchase').hidden)
+$('dismissPurchase').onclick=()=>openPurchase(false)
+$('restoreNote').onclick=()=>resetForm(state.pendingGold)
+$('cancelEdit').onclick=()=>resetForm()
+$('purchaseForm').onsubmit=e=>{
+ e.preventDefault()
+ previewPurchase()
+ const time=new Date($('boughtAt').value).getTime(),count=$('quantity').valueAsNumber
+ if($('savePurchase').disabled||!Number.isFinite(time))return
+ const entry={id:editing??crypto.randomUUID(),time,count}
+ const rows=state.purchases.filter(item=>item.id!==editing)
+ if(rows.some(item=>item.time===time&&item.count===count)){
+  $('saveFeedback').textContent='Already saved at that time. Check the purchase history.'
+  return
+ }
+ commitPurchases([...rows,entry],'Saved '+fmt(count)+' chests for '+fmt(count*500)+' gems.')
+}
+$('purchaseList').onclick=e=>{
+ const {edit,remove}=e.target.dataset
+ if(edit)resetForm(state.purchases.find(item=>item.id===edit))
+ if(remove&&confirm('Remove this purchase from your history?')){
+  loadingNote=false
+  commitPurchases(state.purchases.filter(item=>item.id!==remove),'Purchase removed.')
+ }
+}
+function eventLabel(e){
+ const text=e.kind==='smith'?e.subject+' / '+fmt(e.qty)+' '+e.quality+' blacksmithing contracts':fmt(e.qty)+' x '+e.subject
+ return text+(e.notes?' / '+e.notes:'')
+}
+let eventKind,eventId
+function openEvent(kind,entry){
+ openPurchase(false)
+ eventKind=kind
+ eventId=entry?.id
+ const smith=kind==='smith'
+ $('eventPanel').hidden=false
+ $('eventTitle').textContent=smith?'Blacksmithing contracts':'Potion use'
+ $('subjectLabel').textContent=smith?'Champion':'Potion name'
+ $('qualityLabel').hidden=!smith
+ $('qualityLabel').style.display=smith?'':'none'
+ $('subject').value=entry?.subject??(smith?'Ellywick':'Potion of the Gem Hunter')
+ $('quality').value=entry?.quality||'Gold'
+ $('eventQty').value=entry?.qty??1
+ $('eventAt').value=localTime(entry?.time??Date.now())
+ $('eventNotes').value=entry?.notes??''
+ $('eventNotes').placeholder=smith?'Item levels or slot':'Duration or effect'
+ $('eventSave').textContent=entry?'Save changes':'Save marker'
+ $('eventStatus').textContent=''
+ const rows=state.farmEvents.filter(e=>e.kind===kind).sort((a,b)=>b.time-a.time)
+ $('eventList').innerHTML=rows.length?table('Local time|Details|Record',rows.map(e=>[
+  localTime(e.time).replace('T',' '),esc(eventLabel(e)),
+  '<button data-edit="'+esc(e.id)+'">Edit</button> <button data-remove="'+esc(e.id)+'">Remove</button>'
+ ])):''
+}
+function commitEvents(rows,message){
+ const previous=state.farmEvents
+ state.farmEvents=rows
+ if(!save()){
+  state.farmEvents=previous
+  $('eventStatus').textContent='Unable to save. Check browser storage.'
+  return
+ }
+ openEvent(eventKind)
+ $('eventStatus').textContent=message
+ chart(selected())
+}
+$('smithToggle').onclick=()=>openEvent('smith')
+$('potToggle').onclick=()=>openEvent('pot')
+$('closeEvent').onclick=()=>$('eventPanel').hidden=true
+$('eventForm').onsubmit=e=>{
+ e.preventDefault()
+ const entry={id:eventId??crypto.randomUUID(),kind:eventKind,time:new Date($('eventAt').value).getTime(),
+  subject:$('subject').value.trim(),qty:$('eventQty').valueAsNumber,quality:eventKind==='smith'?$('quality').value:'',notes:$('eventNotes').value.trim()}
+ const rows=state.farmEvents.filter(x=>x.id!==eventId)
+ if(rows.some(x=>x.kind===eventKind&&x.time===entry.time&&eventLabel(x)===eventLabel(entry))){
+  $('eventStatus').textContent='This marker is already saved.'
+  return
+ }
+ commitEvents([...rows,entry],'Marker saved.')
+}
+$('eventList').onclick=e=>{
+ const {edit,remove}=e.target.dataset
+ if(edit)openEvent(eventKind,state.farmEvents.find(x=>x.id===edit))
+ if(remove&&confirm('Remove this marker?'))commitEvents(state.farmEvents.filter(x=>x.id!==remove),'Marker removed.')
+}
+</script></html>

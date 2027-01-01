@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {forecast,budget,readSnapshot,summary} from './src/scrying.mjs';
+const row=(Run,other={})=>({Session:'a',Run,Timestamp:'2026-12-31',Result:'SUCCESS',RunTimeMs:50000,RecoveryBeforeMs:10000,GemsThisRun:100,events:[],...other});
+const snapshot=runs=>({version:1,generated:'2026-12-31',runs});
+test('pity and free reward golds',()=>{
+  const f=forecast(6,4,22);
+  assert.equal(f.expected.toFixed(2),'3.80');
+  assert.equal(f.complete.toFixed(3),'0.083');
+  assert.equal(forecast(1,1,1).complete,1);
+  assert.equal(forecast(null,4,22),null);
+  assert.equal(forecast(0,10,20).expected,0);
+});
+test('funding consumes owned and future chests once',()=>{
+  const base={missing:2,pity:3,free:2,owned:1,tokens:0,bounty:0,gems:250000,yield25:4237,price:7500};
+  const b=budget(base);
+  assert.equal(b.needed,10);assert.equal(b.packs,11);assert.equal(b.extra,0);
+  assert.equal(budget({...base,gems:0}).extra,221500);
+});
+test('weighted pace includes recovery and failures but excludes invalid balances',()=>{
+  const {runs}=readSnapshot(snapshot([row(1),row(2,{RunTimeMs:110000,Result:'FAIL'}),row(3,{GemsThisRun:-10})]));
+  assert.deepEqual(summary(runs),{gems:200,count:3,ms:180000,rate:4000,failures:1,excluded:1});
+  assert.throws(()=>readSnapshot(snapshot([row(1),row(1)])));
+});
+test('shared corrections require both runs',()=>{
+  const {runs}=readSnapshot(snapshot([row(1,{GemsThisRun:-90,externalSpend:200,throughRun:2}),row(2,{GemsThisRun:-80})]));
+  assert.equal(summary(runs).gems,30);
+  assert.equal(summary(runs.slice(1)).excluded,1);
+});
+test('use zone observations instead of reset formation IDs',()=>{
+  const {runs}=readSnapshot(snapshot([row(1),row(2)]),[
+    {name:'a.formations.csv',text:'1,-/-\n2,7/8'},
+    {name:'a.log',text:'@2 a 1\n01:00 Z 1,1,1,0,0,1,0,0,1\n01:10 Z 2,2,1,0,0,1,0,0,2'}]);
+  assert.equal(runs[0].team,'7/8');assert.equal(runs[1].team,'Unknown');
+});
+
+import {contractPlan} from './src/scrying.mjs';
+test('contract advisor excludes capped gear and stops at the gem cap',()=>{
+  const gear=Array.from({length:6},(_,i)=>({slot:i+1,item_level:676,gild:2,rarity:4}));
+  gear[5].item_level_cap=676;
+  const state={owned:true,gear};
+  assert.equal(contractPlan('Briv',state).gold,40);
+  assert.equal(contractPlan('Ellywick',state),null);
+  state.feats={owned:[{id:1,name:'The Celestial Suite'}],equipped_ids:[1]};
+  assert.equal(contractPlan('Ellywick',state).gold,0);
+  gear[3].item_level=1626;
+  assert.equal(contractPlan('Briv',state).gold,0);
+});

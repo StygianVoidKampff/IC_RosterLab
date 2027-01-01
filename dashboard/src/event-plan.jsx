@@ -1,3 +1,5 @@
+import {ScryingPool} from './scrying.jsx';
+import {latestSnapshot} from '../dist/domain.mjs';
 import {portraitCatalog,portraitPlan} from './roster-portrait.jsx';
 import {ByteGlowButton} from './byteglow-button.jsx';
 import {gearPreview,promotionOrder} from './gear-preview.mjs';
@@ -19,7 +21,7 @@ async function jsonRequest(url,options){
   if(!response.ok)throw Object.assign(Error(body.error??'Could not load the event plan.'),{status:response.status});
   return body;
 }
-export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents,onInspectChampion,generalRequest}){
+export function EventPlan({partyContainer,parties,data,accountId,workspaceContainer,active,onOpenEvents,onInspectChampion,generalRequest}){
   const [library,setLibrary]=useState(null),[reference,setReference]=useState(null),[edition,setEdition]=useState(''),[error,setError]=useState('');
   const spoilers=useSpoilers();
   const [journalStatus,setJournalStatus]=useState(null);
@@ -31,6 +33,7 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
     eligibility:c=>{setLookup(c.name);setWorkspaceView('eligibility');onOpenEvents();}
   });
   const [championsByEdition,setChampionsByEdition]=useState({});
+  const [observations,setObservations]=useState({});
   const [workspaceView,setWorkspaceView]=useState('eligibility');
   useEffect(()=>{setWorkspaceView('eligibility');setLookup('');},[generalRequest]);
   const [expanded,setExpanded]=useState(()=>{try{return localStorage.getItem('ic-roster-lab.event-plan.expanded')==='true';}catch{return false;}});
@@ -104,6 +107,12 @@ export function EventPlan({data,accountId,workspaceContainer,active,onOpenEvents
       {expanded&&<div className="event-lifecycle-control" ref={lifecycleControl}/>}
     </div>
     {error&&<p className="event-plan-error" role="alert">{error}</p>}
+    {parties&&partyContainer&&createPortal(<ScryingPool key={accountId} data={data} feeds={observations[accountId]??{}}
+        onFeed={(index,feed)=>setObservations(old=>({...old,[accountId]:{...old[accountId],[index]:feed}}))}
+        account={data.accounts.find(a=>a.id===accountId)} snapshot={latestSnapshot(data,accountId)}
+        edition={event?eventEdition(event):null} champions={event?.champions??[]} reference={visibleReference}
+        selected={selectedEventChampion} identify={findIdentity} onChoose={c=>setChampionsByEdition(old=>({...old,[eventEdition(event)]:eventChampionKey(c)}))}/>
+    ,partyContainer)}
     {active&&workspaceContainer&&reference&&workspaceView==='eligibility'&&createPortal(<section className="general-eligibility-workspace"><EligibilityViews value={workspaceView} onChange={setWorkspaceView}/><EligibilityCrosswalk key={accountId+lookup} initialQuery={lookup} data={data} accountId={accountId} champions={visibleReference} event={event} eventChampion={selectedEventChampion} onChooseContext={expandPanel} onChooseChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/></section>,workspaceContainer)}
     {!library||!reference?<p>Loading event plans…</p>:!event?<p>No saved events. Use Settings to sync events.</p>:<PlanLoader lifecycleControl={lifecycleControl} key={`${accountId}/${eventEdition(event)}`} data={data} accountId={accountId} event={event} reference={visibleReference} includeSpoilers={spoilers} workspaceContainer={workspaceContainer} active={active} workspaceView={workspaceView} onWorkspaceView={setWorkspaceView} onOpenEvents={()=>{setLookup('');onOpenEvents();}} onInspectChampion={onInspectChampion} expanded={expanded} onExpand={expandPanel} journal={journalStatus?.key===journalKey?journalStatus.journal:null} onJournalStatus={(status,journal)=>setJournalStatus({key:journalKey,...status,journal})} selectedKey={championsByEdition[eventEdition(event)]??eventChampionKey(event.champions[0])} onSelectChampion={key=>setChampionsByEdition(previous=>({...previous,[eventEdition(event)]:key}))}/>}
   </section></>;

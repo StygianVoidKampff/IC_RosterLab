@@ -115,13 +115,16 @@ function render(){
 
   $('#lab-mode').hidden=state.mode!=='lab';
   $('#champion-reference').hidden=state.mode!=='champions';
+  $('#parties').hidden=state.mode!=='parties';
+  $('.shared-event-panel').hidden=state.mode==='parties';
+  $('.event-planner').hidden=state.mode==='parties';
   $('#event-plan').hidden=state.mode!=='event-plan';
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.labMode===state.mode)));
-  renderEventPlan($('#event-context'),{data,accountId:state.account,workspaceContainer:$('#event-plan'),active:state.mode==='event-plan',generalRequest:state.generalEligibilityRequest,onInspectChampion:(champion,openCodex=false,reveal=true)=>{if(openCodex)state.mode='champions';state.championRequest={name:champion.name,revision:(state.championRequest?.revision??0)+1};if(state.mode==='champions')render();if(state.mode==='lab'){
+  renderEventPlan($('#event-context'),{data,accountId:state.account,partyContainer:$('#parties'),parties:state.mode==='parties',workspaceContainer:$('#event-plan'),active:state.mode==='event-plan',generalRequest:state.generalEligibilityRequest,onInspectChampion:(champion,openCodex=false,reveal=true)=>{if(openCodex)state.mode='champions';state.championRequest={name:champion.name,revision:(state.championRequest?.revision??0)+1};if(state.mode==='champions')render();if(state.mode==='lab'){
       if(reveal)document.dispatchEvent(new CustomEvent('roster:show-variant-targets'));
       else document.dispatchEvent(new CustomEvent('roster:champion-selected',{detail:{name:champion.name}}));
     }},onOpenEvents:()=>{state.mode='event-plan';render();}});
-  if(state.mode==='event-plan')return;
+  if(state.mode==='event-plan'||state.mode==='parties')return;
   if(state.mode==='champions'){
     renderChampionReference($('#champion-reference'),{data,accountId:state.account,championRequest:state.championRequest});
     return;
