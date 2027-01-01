@@ -1,10 +1,10 @@
 // Presentation selectors consume normalized records, not source-specific exports.
-export const TEAM_ORDER=['The Art','The Acquisition','The King','The Bloodline','The Miners','The Free','Need for Speed','The Small Farm','The Bufferman'];
-export const PURPOSE={ 'The Art':'Artemis DPS', 'The Acquisition':'Rosie DPS', 'The King':'King of Shadows DPS', 'The Bloodline':'Kas DPS · King of Shadows support / tank', 'The Miners':'Gold / favor', 'The Free':'Speed → push → gold / favor', 'Need for Speed':'Speed', 'The Small Farm':'Passive counters / background', 'The Bufferman':'Rust-centered experiment' };
+export const TEAM_ORDER=['The Art','The Acquisition','The King','The Bloodline','The Miners','Need for Speed','The Small Farm','The Bufferman'];
+export const PURPOSE={ 'The Art':'Artemis DPS', 'The Acquisition':'Rosie DPS', 'The King':'King of Shadows DPS', 'The Bloodline':'Kas DPS · King of Shadows support / tank', 'The Miners':'Gold / favor', 'Need for Speed':'Speed', 'The Small Farm':'Passive counters / background', 'The Bufferman':'Rust-centered experiment' };
 export const scoped=(data,kind,accountId)=>(data[kind]??[]).filter(r=>r.account_id===accountId);
 export function squadNames(data,accountId){
-  const names=[...new Set([...scoped(data,'formation_instances',accountId),...scoped(data,'workflows',accountId)].map(f=>f.name))];
-  return names.sort((a,b)=>(TEAM_ORDER.includes(a)?TEAM_ORDER.indexOf(a):TEAM_ORDER.length)-(TEAM_ORDER.includes(b)?TEAM_ORDER.indexOf(b):TEAM_ORDER.length));
+  const names=[...new Set(scoped(data,'formation_instances',accountId).map(f=>f.name))];
+  return names.sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}));
 }
 export const benchSeats=cards=>Array.from({length:12},(_,index)=>({seat:index+1,cards:cards.filter(card=>card.identity?.seat===index+1)}));
 export const formationVersions=(data,accountId,name)=>scoped(data,'formation_instances',accountId).filter(f=>f.name===name).sort((a,b)=>(b.version??1)-(a.version??1));
@@ -12,7 +12,7 @@ export function currentFormations(data,accountId,selectedId=null){
   const latest=new Map();
   for(const f of scoped(data,'formation_instances',accountId))if(!latest.has(f.name)||(f.version??1)>(latest.get(f.name).version??1))latest.set(f.name,f);
   const selected=scoped(data,'formation_instances',accountId).find(f=>f.id===selectedId);if(selected)latest.set(selected.name,selected);
-  return [...latest.values()];
+  return [...latest.values()].filter(f=>!f.archived);
 }
 export function latestSnapshot(data,accountId){
   return scoped(data,'snapshots',accountId).sort((a,b)=>a.provenance.imported_at.localeCompare(b.provenance.imported_at)).at(-1)??null;
@@ -44,7 +44,9 @@ export function teamView(data,accountId,name,choices={},instanceId=null){
   return {instance,snapshot,cards,tests:scoped(data,'test_runs',accountId).filter(t=>t.formation_instance_id===instance?.id),summary:{average:levels.length?levels.reduce((a,b)=>a+b,0)/levels.length:null,legendarySlots:legends.length,knownSlots:cards.flatMap(c=>c.gear).length,legendaryLevels:legends.reduce((n,g)=>n+g.legendary.legendary_level,0)}};
 }
 export const manualBenchmark=tests=>tests.find(test=>test.kind==='manual_benchmark');
-export const benchmarkLabels=Object.freeze({average_dps:'Avg DPS',bud_spike:'BUD Spike'});
+export const initialSquad=(instance,latest,tests)=>latest===1 && instance.version===1 &&
+  instance.status==='untested' && !instance.recipe.choice_groups.length && !tests.length;
+export const benchmarkLabels=Object.freeze({average_dps:'Avg DPS',bud_spike:'BUD Spike',gems_per_hour:'Gems/Hour'});
 export function benchmark(tests){
   if(!tests.length)return 'No benchmark recorded';
   const manual=manualBenchmark(tests);
