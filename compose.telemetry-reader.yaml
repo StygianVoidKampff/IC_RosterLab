@@ -1,0 +1,42 @@
+# Optional override for Linux collectors publishing root-owned mode 0600 files.
+services:
+  rosterlab:
+    environment:
+      IC_ROSTER_TELEMETRY_DIR: /telemetry
+    volumes:
+      - telemetry-view:/telemetry:ro
+  telemetry-reader:
+    image: ${IC_TELEMETRY_READER_IMAGE:-busybox:1.37}
+    restart: unless-stopped
+    network_mode: none
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    healthcheck:
+      disable: true
+    mem_limit: 24m
+    volumes:
+      - type: bind
+        source: ${IC_TELEMETRY_EXPORT_DIR:?Set IC_TELEMETRY_EXPORT_DIR}
+        target: /source
+        read_only: true
+        bind:
+          create_host_path: false
+      - telemetry-view:/view
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        last=''
+        while true; do
+          file=/source/telemetry.json
+          if [ -f "$$file" ] && [ ! -L "$$file" ]; then
+            stamp=$$(stat -c '%i:%s:%Y' "$$file")
+            if [ "$$last" != "$$stamp" ] && [ "$$(stat -c %s "$$file")" -le 67108864 ]; then
+              cat "$$file" > /view/.next && chmod 644 /view/.next && mv /view/.next /view/telemetry.json && last=$$stamp
+            fi
+          fi
+          sleep 15
+        done
+volumes:
+  telemetry-view:

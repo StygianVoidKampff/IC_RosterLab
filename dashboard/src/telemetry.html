@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IC Telemetry • Farm & event desk</title>
-<script>const poolStore=/*STORE*/;
-
+<script>
+const poolStore=/*STORE*/;
 try { document.documentElement.dataset.theme = poolStore.getItem('ic-theme') === 'light' ? 'light' : 'dark' }
 catch { document.documentElement.dataset.theme = 'dark' }
 </script>
@@ -115,7 +115,29 @@ main{width:min(1510px,95%);display:grid;grid-template-columns:minmax(0,1fr) 295p
 #ratios #ratioNotes{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
 #ratios #ratioNotes summary{font-size:13px;color:var(--axis)}
 #ratioDetails>summary{margin-bottom:10px}
-header{display:none}main{padding:5px 0;width:98%}footer{display:none}</style>
+
+#areaMap{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
+#areaMap button{background:var(--heat,var(--rule))!important;color:#102c3f!important;padding:7px 1px;line-height:1.45;font-size:14px}
+#areaMap button span{display:block;font-size:12px;font-weight:500}
+#areaMap button em{display:block;font:600 12px "Segoe UI",sans-serif;margin-top:3px}
+#areaShares .bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:8px 0}
+#areaShares .line{justify-content:flex-start;gap:8px 20px;font-size:13px}
+#areaShares i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+#areaMap button:disabled{opacity:.6;cursor:default;color:var(--axis)!important}
+#areaMap [aria-pressed=true]{outline:3px solid var(--cursor);outline-offset:1px}
+#areaMap [data-thin]{border:1px dashed #526372}
+#areaPairs .scroll{max-height:230px}
+#areaPairs{margin-top:12px}
+#areaPairs p{margin-bottom:6px}
+#areaSession{max-width:230px}
+@media(max-width:720px){#areaMap{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#toolbar{border-bottom:1px solid var(--rule);margin-bottom:14px;gap:8px}
+#toolbar nav{margin:0;border:0;gap:3px}
+#logActions{gap:6px;padding:4px 0;flex-wrap:wrap;justify-content:flex-start}
+#logActions button{padding:6px 10px;font-size:13px}
+#recent{padding:10px 14px}
+@media(max-width:520px){#logActions button{font-size:12px;padding:6px}#toolbar nav button{font-size:13px;padding:8px 5px}}
+header,footer{display:none}main{width:98%;padding:5px 0}</style>
 <header><div class="top"><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36"><path fill="#60e2c4" d="M18 1 34 12 18 35 2 12Z"/><path fill="none" stroke="#123949" stroke-width="2" d="M2 12h32M18 1l-7 11 7 22 7-22Z"/></svg>IC Telemetry</div><div class="line"><small id="stamp"></small><a href="docs/farm-setup.html" id="farmSetup" style="color:#8cf1d9" target="_blank" rel="noopener">Farm setup</a><button id="theme" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg><span id="themeName"></span></button></div></div></header>
 <main><aside id="ratios"><article><details id="ratioDetails" open>
 <summary>Gem calculator</summary>
@@ -132,19 +154,20 @@ header{display:none}main{padding:5px 0;width:98%}footer{display:none}</style>
 <small>500 gems per gold chest. Feats average 1 in 25 while eligible feats remain. Basic potions exclude Gem Hunter.</small>
 <div id="packRate"></div>
 <small>Use bounties during events.</small>
-<h3>Bounty contracts · tokens each</h3>
+<h3>Bounty contracts ? tokens each</h3>
 <div class="line"><span>Tiny</span><b>12</b><span>Small</span><b>72</b></div>
 <div class="line"><span>Medium</span><b>576</b><span>Large</span><b>1,152</b></div>
-<h3>Blacksmithing · total item levels</h3>
+<h3>Blacksmithing ? total item levels</h3>
 <div class="line"><span>Common / Uncommon</span><b>1 / 2</b></div>
 <div class="line"><span>Rare / Epic</span><b>6 / 24</b></div>
 <div class="line"><span>Legendary (gold)</span><b>120</b></div>
 <small>Levels spread across uncapped gear.</small>
 <small><a href="https://www.reddit.com/r/idlechampions/comments/o8dfur/" target="_blank" rel="noopener">Feats</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/x5chvd/" target="_blank" rel="noopener">Chest sample</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/yhphli/" target="_blank" rel="noopener">Bounties</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/1auxscr/" target="_blank" rel="noopener">Smithing</a></small>
-</details></details></article></aside><div id="workspace"><nav><button class="active" data-view="farm">Farm overview</button><button data-view="runs">Run history</button><button data-view="plan">Gems &amp; events</button></nav>
-<div id="snapshot"><div class="line tip"><div id="recent"></div><div class="line"><button id="purchaseToggle" aria-controls="purchase" aria-expanded="false">Log gold chests</button>
+</details></details></article></aside><div id="workspace"><div class="line" id="toolbar"><nav><button class="active" data-view="farm">Farm overview</button><button data-view="runs">Run history</button><button data-view="plan">Gems &amp; events</button></nav>
+<div class="line" id="logActions" role="group" aria-label="Log activity"><button id="purchaseToggle" aria-controls="purchase" aria-expanded="false">Log gold chests</button>
 <button id="smithToggle" aria-controls="eventPanel">Log blacksmithing</button>
 <button id="potToggle" aria-controls="eventPanel">Log potion</button></div></div>
+<div id="snapshot"><div class="tip" id="recent"></div>
 <article hidden id="eventPanel">
 <div class="line"><h2 id="eventTitle"></h2><button id="closeEvent">Close</button></div>
 <form class="line" id="eventForm" style="align-items:end;justify-content:flex-start">
@@ -178,11 +201,20 @@ header{display:none}main{padding:5px 0;width:98%}footer{display:none}</style>
 <option value="all" selected>Lifetime</option>
 </select><label><input id="skip" type="checkbox" checked> Skip first runs</label><label><input id="stable" type="checkbox"> Before first failure</label></div>
 <section id="farm"><div id="metrics"></div><article><div class="line"><h2>Gems / hour</h2><div class="line"><select id="windowSize" aria-label="Rolling window"><option value="1">Per run</option><option value="6">6 runs</option><option value="12" selected>12 runs</option><option value="24">24 runs</option></select><button id="nextError">Next error</button></div></div><div id="chart" style="overflow:auto"></div><small id="caption"></small><div id="inspect"></div></article>
-<div class="grid"><article><h2>Stacking by closing zone</h2><div id="zones"></div></article><article><h2>What to test next</h2><div id="advice"></div></article></div>
+<article id="areaTiming">
+<div class="line"><h2>Zone timing &middot; Mod50</h2><div class="line">
+<select id="areaSession" aria-label="Timing session"></select>
+<select id="areaStep" aria-label="Observed advance"></select>
+<select id="areaMetric" aria-label="Timing statistic"><option value="0.5">Median</option><option value="0.9">90th percentile</option></select>
+</div></div>
+<small>Each tile groups starting zones 50 apart. Select one to compare exact routes. Times include transitions.</small>
+<div id="areaMap"></div><div id="areaShares"></div><small id="areaLegend"></small><div id="areaPairs"></div>
+</article>
+<article><h2>Stacking by closing zone</h2><div id="zones"></div></article>
 <article><h2>Settings comparison</h2><p class="muted">Selected runs grouped by addon settings, reset, stack zone and saved wait. Rates include failed runs and recovery where recorded. A question mark means the value was not recorded. Older runs predate addon tracking.</p><div id="compare"></div></article></section>
 <section id="runs" hidden><article><div class="line"><h2>Run ledger</h2><label><input type="checkbox" id="exceptions"> Exceptions only</label></div>
 <p class="muted">Expand a run to inspect worker events. Enter confirmed external gem spending on that run to reconcile the balance change. Leave unknown amounts blank.</p><div id="ledger"></div></article></section>
-<section id="plan" hidden><h1>Plan the next event</h1><p class="muted">Each Event Champ Pack gives one champion 1 gold chest and 2 silver chests. The planner funds one epic at a time, in priority order.</p>
+<section id="plan"  hidden><h1>Plan the next event</h1><p class="muted">Each Event Champ Pack gives one champion 1 gold chest and 2 silver chests. The planner funds one epic at a time, in priority order.</p>
 <div class="grid"><article><h2>01 &nbsp; Gem budget</h2><div class="form" id="budget"></div><p class="muted">Use the current in-game quote for 25 regular gold chests. Estimated tokens assume you redeem the bounty contracts during the event. Count unused contracts separately from tokens already claimed.</p></article>
 <article><h2>02 &nbsp; Event resources</h2><div id="event" class="form"></div><div id="forecast"></div></article></div>
 <article><div class="line"><h2>03 &nbsp; Champion priorities</h2><button id="add">+ Add champion</button></div>
@@ -190,14 +222,40 @@ header{display:none}main{padding:5px 0;width:98%}footer{display:none}</style>
 <datalist id="names"></datalist><div id="champs"></div></article><article><h2>Recommended purchases</h2><div id="buy"></div></article>
 <details><summary>Planning assumptions and sources</summary><p>One Event Champ Pack supplies one champion gold and two silvers. The estimate budgets up to ten gold chests per subsequent epic. Early drops reduce costs. The default token yield is a community estimate, adjustable above. No feat count or epic outcome is inferred from your roster.</p>
 <a href="https://www.reddit.com/r/idlechampions/comments/1rwjkcd/help_a_newbie_understand_event_tokens/">Event Champ Packs</a> · <a href="https://www.reddit.com/r/idlechampions/comments/1rwadvh/conversion_rate_of_gold_chest_to_event_chests/">Contract yield</a></details></section>
-<footer class="muted">Local snapshot · Run Refresh.cmd to rebuild. Planner inputs and corrections stay in this browser when local storage is available. No purchases or farm changes.</footer></div></main>
+<footer class="muted">Local snapshot · Run Refresh.cmd to rebuild. Planner inputs and corrections stay in this browser when local storage is available. No purchases or farm changes.<details><summary>Credits</summary>Mod50 grouping and zone-pair analysis were inspired by <a href="https://github.com/antilectual/IC_Addons-1/blob/Anti-Changes/IC_AreaTiming_Extra/README.md" target="_blank" rel="noopener">AreaTiming by ImpEGamer</a>. IC Telemetry calculates elapsed times independently from saved Run Logger observations.</details></footer></div></main>
 <script>const data=/*DATA*/;
 const $=id=>document.getElementById(id), fmt=n=>Number.isFinite(n)?Math.round(n).toLocaleString('en-US'):'—'
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sum=(a,f)=>a.reduce((v,x)=>v+f(x),0), key=r=>r.Session+' / '+r.Run
 let state={farmEvents:[],purchases:[],spend:{},inputs:{},champions:[{name:'',missing:1,pity:10,owned:0}]}
 try{Object.assign(state,JSON.parse(poolStore.getItem('ic-telemetry-1')||'{}'))}catch{}
-function save(){try{poolStore.setItem('ic-telemetry-1',JSON.stringify(state));return true}catch{return false}}
+// Preserve edits made in other dashboard tabs since our last read.
+function syncMarkers(field,previous){
+ const latest=JSON.parse(poolStore.getItem('ic-telemetry-1')||'{}')
+ for(const k of ['farmEvents','purchases']){
+  if(!Array.isArray(latest[k]))continue
+  if(k!==field){state[k]=latest[k];continue}
+  const old=new Map(previous.map(e=>[e.id,e]))
+  const next=new Map(state[k].map(e=>[e.id,e]))
+  const merged=new Map(latest[k].map(e=>[e.id,e]))
+  for(const id of old.keys())if(!next.has(id))merged.delete(id)
+  for(const [id,e] of next)if(old.get(id)!==e)merged.set(id,e)
+  state[k]=[...merged.values()]
+ }
+}
+function save(field,previous){
+ try{
+  syncMarkers(field,previous)
+  poolStore.setItem('ic-telemetry-1',JSON.stringify(state))
+  return true
+ }catch{return false}
+}
+window.addEventListener('storage',e=>{
+ if(e.key!=='ic-telemetry-1'||!e.newValue)return
+ syncMarkers()
+ chart(selected())
+ if(!$('purchase').hidden)purchaseHistory()
+})
 function table(head,rows){
  return '<div class="scroll"><table><thead><tr>'+head.split('|').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 }
@@ -350,14 +408,14 @@ function chart(a){
  const times=a.map(r=>new Date(r.Timestamp.replace(' ','T')).getTime())
  for(const entry of state.purchases){
   const t=entry.time
-  if(!includes(new Date(t).toLocaleDateString('sv-SE')))continue
+  if(!includes(localTime(t)))continue
   const after=times.findIndex(end=>end>=t)
   const pos=after<0?n-.5:after-.5
   mark(pos,localTime(t).replace('T',' ')+' / '+fmt(entry.count)+' gold chests / '+fmt(entry.count*500)+' gems spent')
  }
  const markers=[...marks].map(([i,labels])=>{
   const label=esc(labels.join(' | '))
-  return '<path d="M'+x(i)+' 24V265" stroke="#cf8b25" stroke-dasharray="2 4" pointer-events="none"/><g data-chest="'+i+'" transform="translate('+x(i)+' 14)" style="cursor:pointer" role="img" aria-label="'+label+'"><title>'+label+'</title>'+
+  return '<path d="M'+eventX(i)+' 24V265" stroke="#cf8b25" stroke-dasharray="2 4" pointer-events="none"/><g data-chest="'+i+'" transform="translate('+eventX(i)+' 14)" style="cursor:pointer" role="img" aria-label="'+label+'"><title>'+label+'</title>'+
    '<rect x="-14" y="-13" width="28" height="27" fill="transparent"/>'+
    '<rect x="-11" y="-8" width="22" height="17" rx="4" fill="#924214" stroke="#492507" stroke-width="2"/>'+
    '<path d="M-10 0H10M-7 -7V8M7 -7V8" stroke="#ffcd5a" stroke-width="2.5"/>'+
@@ -398,9 +456,9 @@ function chart(a){
  box.innerHTML=svg+'<path id="cursorLine" stroke="var(--cursor)" d="M0 18V310"/><circle id="dot" r="5" fill="var(--pace)" stroke="var(--edge)" stroke-width="2"/>'+markers+contracts+bottles+'</svg>'
  $('caption').innerHTML='<b>Red dashes · failures or forced resets</b> &nbsp; Band · reset zone / stack zone / wait. Hover to inspect, click to pin or release. Use ← → to step through runs.'
  if(gaps.length)$('caption').append(' Shaded breaks (24h+) are compressed. Rolling G/H restarts after each break. ')
- if(bottles)$('caption').append(' Select a vial for potion details.')
- if(contracts)$('caption').append(' Select the gold scroll for the equipment upgrade.')
- if(markers)$('caption').append(' Select a chest for purchase details.')
+ const counts=[['Chest purchases',marks],['Contracts',upgrades],['Potions',potions]]
+  .filter(([,m])=>m.size).map(([name,m])=>name+' '+sum([...m.values()],v=>v.length))
+ if(counts.length)$('caption').append(' '+counts.join(' ? ')+'. Select an icon for all events in its interval.')
  if(a.some(r=>paired.has(r)))$('caption').append(' Shared purchases count only when both runs are included. Individual payouts are unknown.')
  const plot=box.querySelector('svg')
  let current=-1,pinned=false,contract=false
@@ -415,9 +473,12 @@ function chart(a){
   }
   if(contract||!Number.isInteger(i)||marks.get(i)?.length>1){
    const [title,group]=contract==='pot'?['Potion use',potions]:contract?['Equipment upgrade',upgrades]:['Gold chest purchases',marks]
-   $('cursorLine').setAttribute('transform','translate('+(contract?eventX(i):x(i))+' 0)')
+   $('cursorLine').setAttribute('transform','translate('+eventX(i)+' 0)')
    $('dot').setAttribute('transform','translate(0 -20)')
    $('inspect').innerHTML='<b>'+title+'</b><br>'+group.get(i).map(esc).join('<br>')
+   for(const [name,other] of [['Gold chest purchases',marks],['Equipment upgrade',upgrades],['Potion use',potions]]){
+    if(other!==group&&other.has(i))$('inspect').innerHTML+='<br><b>'+name+'</b><br>'+other.get(i).map(esc).join('<br>')
+   }
    return
   }
   const r=a[i],c=config[i],v=rates[i],error=errors.includes(i)
@@ -466,18 +527,94 @@ function drawZones(stacks){
  rows.map(r=>'<div class="zoneRow"><strong>'+r.zone+'</strong><div class="zoneMeasure"><div class="zoneTrack"><div class="zoneBar" style="width:'+100*Math.abs(r.avg)/peak+'%"></div></div><b>'+fmt(r.avg)+'</b></div><span>'+fmt(r.n)+'</span><span class="'+(r.zero?'bad':'muted')+'">'+fmt(r.zero)+'</span></div>').join('')+
  '</div><small>Each bar shows mean Steelbones gained per stacking attempt, including zero gains. Zones with few attempts are less reliable.</small>'
 }
+function drawAreaTiming(rows){
+ const selector=$('areaSession'),prior=selector.value
+ const sessions=groups(rows.filter(r=>r.metadata?.zoneTimings?.length),r=>r.Session).reverse()
+ selector.innerHTML='<option value="">All matching sessions</option>'+sessions.map(([id,rs])=>
+   '<option value="'+esc(id)+'">'+esc(rs[0].Timestamp.slice(0,16))+' &middot; '+rs.length+' runs</option>').join('')
+ if(sessions.some(([id])=>id===prior))selector.value=prior
+ const runs=selector.value?rows.filter(r=>r.Session===selector.value):rows
+ const steps=new Set()
+ for(const r of runs)for(const [a,b] of r.metadata?.zoneTimings??[])steps.add(b-a)
+ const step=$('areaStep'),old=step.value
+ step.innerHTML='<option value="">Steps +1 to +10</option>'+[...steps].filter(d=>d<=10).sort((a,b)=>a-b).map(d=>'<option value="'+d+'">Step +'+d+'</option>').join('')+
+  ([...steps].some(d=>d>10)?'<option value="long">Steps over +10</option>':'')
+ if([...step.options].some(o=>o.value===old))step.value=old
+ const byZone=Array.from({length:50},()=>[])
+ const zoneMs=Array(50).fill(0)
+ let totalMs=0,excludedTimes=0
+ let count=0,covered=0
+ for(const r of runs){
+  const timed=hasTime(r)&&sum(r.metadata?.zoneTimings??[],p=>p[2])<=elapsed(r)
+  if(timed)totalMs+=elapsed(r)
+  else excludedTimes++
+  const before=count
+  for(const pair of r.metadata?.zoneTimings??[]){
+   const [a,b]=pair,d=b-a
+   if(step.value==='long'?d<=10:step.value?d!==+step.value:d>10)continue
+   byZone[(a-1)%50].push(pair)
+   if(timed)zoneMs[(a-1)%50]+=pair[2]
+   count++
+  }
+  if(count>before)covered++
+ }
+ const map=$('areaMap'),legend=$('areaLegend'),details=$('areaPairs')
+ map.innerHTML=details.innerHTML=$('areaShares').innerHTML=''
+ if(!count){legend.textContent='No zone pairs in this selection. Zone progress logging is required.';return}
+ function percentile(sorted,p){
+  const k=(sorted.length-1)*p,i=Math.floor(k)
+  return sorted[i]+(sorted[Math.ceil(k)]-sorted[i])*(k-i)
+ }
+ const seconds=ms=>(ms/1000).toFixed(2)+' s'
+ const times=pairs=>pairs.map(p=>p[2]).sort((a,b)=>a-b)
+ const values=byZone.map(pairs=>pairs.length?percentile(times(pairs),+$('areaMetric').value):null)
+ const reliable=values.filter((v,i)=>v!==null&&byZone[i].length>=10)
+ const sorted=(reliable.length?reliable:values.filter(v=>v!==null)).sort((a,b)=>a-b)
+ const low=sorted[0],high=sorted.at(-1)
+ const label=$('areaMetric').selectedOptions[0].text
+ const colors=['#65decb','#b6e586','#ffcf66','#ff887c','#93a4b3']
+ const names=['Fast','Moderate','Slow','Slowest','Other time']
+ const share=ms=>totalMs?(100*ms/totalMs).toFixed(1)+'%':'—'
+ const bandMs=[0,0,0,0,totalMs-sum(zoneMs,x=>x)]
+ map.innerHTML=values.map((v,i)=>{
+  const n=byZone[i].length
+  const t=Math.max(0,Math.min(1,(v-low)/(high-low||1)))
+  const band=Math.min(3,Math.floor(t*4))
+  bandMs[band]+=zoneMs[i]
+  return '<button '+(n?'style="--heat:'+colors[band]+'" '+(n<10?'data-thin ':''):'disabled ')+'title="'+fmt(n)+' observations" aria-pressed="false"><b>'+ (i+1)+'</b><span>'+(n?seconds(v):'&mdash;')+'</span><em>'+(n?share(zoneMs[i]):'')+'</em></button>'
+ }).join('')
+ $('areaShares').innerHTML=totalMs?'<b>Share of run time</b> &middot; '+(totalMs/3600000).toFixed(2)+' h'+
+  '<div class="bar" aria-hidden="true">'+bandMs.map((ms,i)=>'<div style="width:'+100*ms/totalMs+'%;background:'+colors[i]+'"></div>').join('')+'</div>'+
+  '<div class="line">'+bandMs.map((ms,i)=>'<span><i style="background:'+colors[i]+'"></i>'+names[i]+' <b>'+share(ms)+'</b></span>').join('')+'</div>'+
+  '<small>Other time includes stacking, recovery, unmeasured intervals and filtered steps.'+(excludedTimes?' Excluded '+excludedTimes+' runs with missing or inconsistent timing.':'')+'</small><br>':'Run time unavailable.<br>'
+ legend.textContent=fmt(count)+' pairs in '+fmt(covered)+' runs · Teal to red: '+seconds(low)+' to '+seconds(high)+' · Dashed: fewer than 10 samples. Compare like adventures and step sizes.'
+ function inspect(i){
+  const pairs=byZone[i]
+  Array.from(map.children).forEach((button,k)=>button.setAttribute('aria-pressed',String(k===i)))
+  const rows=groups(pairs,p=>p[0]+' → '+p[1]).map(([route,group])=>{
+   const ms=times(group)
+   return {route,n:ms.length,median:percentile(ms,.5),p90:percentile(ms,.9),max:ms.at(-1)}
+  }).sort((a,b)=>b.n-a.n||b.median-a.median)
+  details.innerHTML='<p><b>Position '+(i+1)+'</b> &middot; '+label+' '+seconds(values[i])+' &middot; '+fmt(pairs.length)+' observations</p>'+
+   table('Observed zones|Samples|Median|P90|Longest',rows.map(r=>[r.route,fmt(r.n),seconds(r.median),seconds(r.p90),seconds(r.max)]))
+ }
+ Array.from(map.children).forEach((button,i)=>button.onclick=()=>inspect(i))
+ inspect(values.findIndex((v,i)=>v===high&&(!reliable.length||byZone[i].length>=10)))
+}
+
 function render(){
  refreshPairs()
  const a=selected(),v=totals(a),fail=a.filter(r=>r.Result==='FAIL'),bad=v.excluded
  const cards=[['Gems / hour',fmt(rate(a))],['Measured gems',fmt(v.gems)],['Measured time',(v.ms/3600000).toFixed(2)+' h'],['Failures / runs',fail.length+' / '+a.length]]
- parent.postMessage({type:'pace',stats:{rate:v.ms?v.gems*3600000/v.ms:null,gems:v.gems,ms:v.ms,count:a.length,excluded:v.excluded,failures:fail.length}},'*')
+ if(typeof poolStore!=='undefined')parent.postMessage({type:'pace',stats:{...v,rate:v.ms?v.gems*3600000/v.ms:null,count:a.length,failures:fail.length}},'*')
  const latest=data.latest
- const note=latest?'Unfinished run #'+esc(latest.run)+' &middot; Last zone '+esc(latest.zone||'?')+' &middot; '+esc(latest.time.slice(0,19))+' &middot; LevelUp / RNG '+addonLabel(latest):'Last completed run '+esc(data.runs.at(-1).Timestamp)
- $('recent').innerHTML='<div><b>'+note+'</b><br><small>Snapshot only. Unfinished runs are excluded from G/H.</small></div>'
+ const note=latest?'Current Run #'+esc(latest.run)+' &middot; Last zone '+esc(latest.zone||'?')+' &middot; '+esc(latest.time.slice(0,19))+' &middot; LevelUp / RNG '+addonLabel(latest):'Last completed run '+esc(data.runs.at(-1).Timestamp)
+ $('recent').innerHTML='<b>'+note+'</b>'+(latest?'<br><small>Last recorded snapshot &middot; Excluded from G/H until complete.</small>':'')
  const excluded=bad?'<details class="excluded"><summary>'+bad+(bad===1?' run':' runs')+' excluded</summary><p>Unresolved spending, incomplete purchase pairs or missing data exclude these runs from gem totals, G/H and measured time. Failures still count. Check spending in Run history.</p></details>':''
  $('metrics').innerHTML='<div class="cards">'+cards.map(([s,n],i)=>'<div class="card"><div class="metricLabel"><small>'+s+'</small>'+(i===1?excluded:'')+'</div><strong>'+n+'</strong></div>').join('')+'</div>'
  if(!a.length)$('metrics').innerHTML+='<div class="notice">No completed runs match. Try clearing Skip first runs or Before first failure.</div>'
  chart(a)
+ drawAreaTiming(a)
  let stacks=[]
  for(let r of a){
   let close
@@ -487,8 +624,6 @@ function render(){
   }
  }
  drawZones(stacks)
- const low=fail.filter(r=>r.HasteStart!=null&&r.HasteStart<2000)
- $('advice').innerHTML='<b>'+low.length+' failures started below 2,000 haste.</b><p>'+(low.length?'Check the preceding forced resets before changing stacking thresholds. A low-haste start can follow an interrupted adventure.':'Compare effective GPH across equal-length trials. Keep the reset and potion status fixed when testing a new wait.')+'</p><p>For a short bonus window, favor a proven configuration. Your frozen baseline is reset 650, stack 638, minimum 500, target 10,000 and 9.02 s. Track the post-potion period separately.</p><small>2,000 is a diagnostic flag, not a game threshold.</small>'
  $('compare').innerHTML=table('LevelUp / RNG|Reset / stack / wait (ms)|Runs|Failed|Avg run|GPH|Excluded',groups(a,r=>[addonLabel(startEvent(r)),[Number(startEvent(r).resetZone)||'?',r.StackZone,r.StackingRestartWaitMs].join(' / ')].join('|')).map(([k,s])=>[...k.split('|').map(esc),s.length,s.filter(r=>r.Result==='FAIL').length,fmt(sum(s,r=>r.RunTimeMs)/s.length/1000)+' s',fmt(rate(s)),totals(s).excluded]))
  ledger();compute()
 }
@@ -500,12 +635,13 @@ function ledger(){
 $('ledger').onchange=e=>{let x=e.target;if(!x.dataset.key)return;const pair=paired.get(byKey.get(x.dataset.key));if(pair&&pair.last===byKey.get(x.dataset.key)){x.value='';$('purchaseStatus').textContent='First edit the shared correction on run #'+pair.first.Run+'.';return}
  if(state.goldPurchases)delete state.goldPurchases[x.dataset.key];if(pair&&Number(x.value)!==Number(spendFor(pair.first))){state.purchaseEnds??={};state.purchaseEnds[x.dataset.key]=0}state.spend[x.dataset.key]=Math.max(0,Math.floor(+x.value));save();render()}
 $('stamp').textContent='Last completed run   '+data.runs.at(-1).Timestamp
+for(const id of ['areaSession','areaStep','areaMetric'])$(id).onchange=()=>drawAreaTiming(selected())
 $('windowSize').onchange=()=>chart(selected())
 for(let id of ['session','skip','stable','exceptions'])$(id).onchange=render
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b))
  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==b.dataset.view)
- $('snapshot').hidden=b.dataset.view==='plan'
+ $('recent').hidden=b.dataset.view==='plan'
  $('filters').hidden=b.dataset.view==='plan'
 })
 const fields=[
@@ -674,7 +810,7 @@ function commitPurchases(entries,message){
  const previous=state.purchases,note=state.pendingGold
  state.purchases=entries
  if(loadingNote)delete state.pendingGold
- if(!save()){
+ if(!save("purchases",previous)){
   state.purchases=previous
   if(note)state.pendingGold=note
   $('saveFeedback').textContent='Storage unavailable. Nothing saved.'
@@ -743,7 +879,7 @@ function openEvent(kind,entry){
 function commitEvents(rows,message){
  const previous=state.farmEvents
  state.farmEvents=rows
- if(!save()){
+ if(!save("farmEvents",previous)){
   state.farmEvents=previous
   $('eventStatus').textContent='Unable to save. Check browser storage.'
   return

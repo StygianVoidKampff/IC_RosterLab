@@ -1,0 +1,28 @@
+.party-snapshot{display:grid;gap:10px;padding:12px;margin-block:10px;border:1px solid var(--border);border-radius:9px;background:var(--soft);font-variant-numeric:tabular-nums}
+.sync-adventure,.sync-lineup,.sync-adventure dl{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.sync-adventure{justify-content:space-between}
+.sync-route{display:grid;gap:1px;overflow-wrap:anywhere}
+.sync-route strong{font-weight:500;font-size:16px;color:var(--accent)}
+.sync-route span{font-size:12px}
+.sync-adventure dl{margin:0}
+.sync-adventure dt{font-size:11px;color:var(--muted)}
+.sync-adventure dd{margin:3px 0 0;font-size:15px}
+.sync-lineup{gap:7px;border-top:1px solid var(--border);padding-top:10px}
+.sync-lineup :is(select,button){font-size:12px;padding:6px 9px}
+.sync-lineup button{color:var(--accent)}
+.sync-lineup button:disabled{opacity:.5}
+.sync-positions{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,76px),1fr));gap:6px}
+.sync-positions li{display:grid;justify-items:center;min-width:0;gap:3px}
+.sync-positions small{max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync-portrait{position:relative;display:grid;place-items:center;width:53px;height:57px;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:5px;overflow:hidden}
+.sync-portrait img{width:100%;height:100%;object-fit:cover;object-position:top}
+.sync-portrait span{position:absolute;left:0;bottom:0;min-width:16px;border-top-right-radius:5px;padding:2px 3px;background:#11191ee6;color:#fff;font-size:10px;text-align:center}
+
+.champ-goals{display:grid;gap:14px}
+.champ-goals :is(form,.goal-line){display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px;background:var(--soft);border-radius:8px}
+.champ-goals .goal-line>div{flex:1 1 145px;overflow-wrap:anywhere}
+.champ-goals :is(label,small,progress){display:block}
+.champ-goals progress{width:100%;height:9px;accent-color:var(--accent)}
+.champ-goals small{color:var(--muted)}
+.champ-goals form{align-items:end}
+.champ-goals :is(select,input){display:block;margin-top:4px;max-width:190px}

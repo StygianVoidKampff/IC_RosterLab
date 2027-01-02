@@ -1,7 +1,8 @@
+import {useFarm} from './farm-feed.jsx';
 import {Formation,Telemetry,useLocalPlan} from './party.jsx';
-import React,{useState,useMemo} from 'react';
+import React,{useState,useMemo,useEffect} from 'react';
 import {gearPreview} from './gear-preview.mjs';
-import {contractPlan,budget,readSnapshot,summary} from './scrying.mjs';
+import {budget,readSnapshot,summary} from './scrying.mjs';
 
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:1}):'Unknown';
 function Stat({name,value}){return <div><small>{name}</small><strong>{value}</strong></div>;}
@@ -56,31 +57,55 @@ function Development({champion,preview,scope,rate}){
 export function ScryingPool(props){
   const {account,feeds,onFeed}=props;
   const prefix=JSON.stringify(['party-desk',account?.id]);
-  const [index,choose]=useLocalPlan(prefix+'active',0);
+  const [preferred,choose]=useLocalPlan(prefix+'active',null);
+  const [overview,setOverview]=useState(null);
+  const snapshotId=props.snapshot?.id;
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch('/api/local/party-overview?account_id='+encodeURIComponent(account.id),{signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw Error('No party data available');
+        return response.json();
+      }).then(result=>{if(!controller.signal.aborted)setOverview({...result,snapshotId});})
+      .catch(()=>{if(!controller.signal.aborted)setOverview({snapshotId,parties:[],failed:true});});
+    return ()=>controller.abort();
+  },[account.id,snapshotId]);
+  const current=overview?.snapshotId===snapshotId?overview:null;
+  const instances=current?.parties??[];
+  const active=instances.find(p=>p.active);
+  const index=preferred??(active&&active.id<=4?active.id-1:0);
+  const synced=instances.find(p=>p.id===index+1);
   const [library,saveLibrary]=useLocalPlan(prefix+'setups',[]);
   const [plans,save]=useLocalPlan(prefix,{});
   const party=plans[index]??{};
   function update(patch){save({...plans,[index]:{...party,...patch}});}
   return <div className="scrying">
-    <header><h2>Parties</h2><span>{account?.label} · Local plans &amp; imported snapshots</span></header>
+    <header><h2>Parties</h2><span>{account?.label} · {!current?'Reading last sync...':current.failed?'Party archive unavailable. Refresh roster to retry.':instances.length?'Roster sync '+new Date(current.observedAt).toLocaleString():'Local plans only. No party snapshot.'}</span></header>
     <div className="party-list">{[0,1,2,3].map(i=>{
+      const observed=instances.find(p=>p.id===i+1);
       const plan=plans[i],feed=feeds[i],last=feed?.runs.at(-1);
       return <button key={i} aria-pressed={index===i} onClick={()=>choose(i)}>
-        <small>Party {i+1} · {plan?.purpose||'Unassigned'}</small>
-        <strong>{plan?.name||'Set up party'}</strong>
-        <small>{last?feed.runs.length+' runs · '+last.time:'No snapshot'}</small>
+        <small>Party {i+1}{observed?.active?' · Active at sync':''}{plan?.purpose?' · '+plan.purpose:''}</small>
+        <strong>{plan?.name||observed?.name||observed?.adventure||(observed?.status==='map'?'On the map':'Local plan')}</strong>
+        {observed?.status==='adventure'&&<small>{(plan?.name||observed.name)&&observed.adventure?observed.adventure+' · ':''}{observed.variant&&observed.variant+' · '}{observed.area!=null?'Zone '+observed.area:'Area unknown'}</small>}
+        {observed?.status==='map'&&(plan?.name||observed.name)&&<small>On the map</small>}
+        {last&&<small>{feed.runs.length} imported runs · {last.time}</small>}
       </button>;
     })}</div>
-    <PartyDesk library={library} saveLibrary={saveLibrary} restore={setup=>save({...plans,[index]:setup})} key={index} {...props} index={index} storage={prefix+':'+index} feed={feeds[index]} onFeed={feed=>onFeed(index,feed)} party={party} update={update}/>
+    <PartyDesk synced={synced} library={library} saveLibrary={saveLibrary} restore={setup=>save({...plans,[index]:setup})} key={index} {...props} index={index} storage={prefix+':'+index} feed={feeds[index]} onFeed={feed=>onFeed(index,feed)} party={party} update={update}/>
   </div>;
 }
 
-function PartyDesk({library,saveLibrary,restore,data,party,update,index,storage,account,snapshot,edition,champions,reference,selected,identify,onChoose,feed,onFeed}){
+function PartyDesk({synced,library,saveLibrary,restore,data,party,update,index,storage,account,snapshot,edition,champions,reference,selected,identify,onChoose,feed:manual,onFeed}){
+  const farm=useFarm(account,index+1);
+  const feed=farm.off?null:farm.feed??manual;
   const [title,setTitle]=useState('');
   const [view,setView]=useState(feed?'Telemetry':'Formation');
+  useEffect(()=>{if(farm.off&&['Telemetry','Compare runs'].includes(view))setView('Formation');},[farm.off,view]);
   const [pace,setPace]=useState(null);
   const [error,setError]=useState(''),[skip,setSkip]=useState(true),[session,setSession]=useState('');
   const all=feed?.runs??[],sessions=[...new Set(all.map(r=>r.session))].reverse();
+  useEffect(()=>{setPace(null);if(session&&!sessions.includes(session))setSession('');},[feed]);
   const runs=all.filter(r=>(!skip||r.run!==1)&&(!session||r.session===session)),stats=summary(runs);
   const source=useMemo(()=>{
     if(!feed||!session)return feed?.source;
@@ -89,7 +114,7 @@ function PartyDesk({library,saveLibrary,restore,data,party,update,index,storage,
   },[feed,session]);
   const groups=new Map();
   for(const r of runs){
-    const key=r.team+' | '+r.config;
+    const key=r.team+' | '+(r.fingerprint??r.config);
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(r);
   }
@@ -113,13 +138,13 @@ function PartyDesk({library,saveLibrary,restore,data,party,update,index,storage,
   const preview=identity&&gearPreview(snapshot?.champions?.find(c=>c.id===identity.id),identity);
   const scope=JSON.stringify(['scrying-v1',account?.id,edition,identity?.id??selected?.name]);
   return <div className="scrying">
-    {feed?.source.latest&&<article><strong>Last observation &middot; Zone {feed.source.latest.zone??'unknown'} &middot; Run {feed.source.latest.run}</strong><p>{feed.source.latest.time} &middot; Unfinished at capture. Import again to refresh.</p></article>}
+    {feed?.source.latest&&<article><strong>Last observation &middot; Zone {feed.source.latest.zone??'unknown'} &middot; Run {feed.source.latest.run}</strong><p>{feed.source.latest.time} &middot; Unfinished at capture. {farm.feed?'Checking for new exports every minute.':'Import again to refresh.'}</p></article>}
     <div className="pool-fields">
       <label>Party {index+1} name<input value={party.name??''} placeholder="Name this party" onChange={e=>update({name:e.target.value})}/></label>
       <label>Assignment<select value={party.purpose??''} onChange={e=>update({purpose:e.target.value})}><option value="">Unassigned</option>{['Gem farming','Trials · Scales of Tiamat','Event','Adventure','Patron','Idle'].map(x=><option key={x}>{x}</option>)}</select></label>
       <label>Adventure / layout<input value={party.adventure??''} onChange={e=>update({adventure:e.target.value})}/></label>
     </div>
-    <div className="pool-actions">{['Formation','Telemetry','Compare runs','Event development'].map(tab=><button key={tab} aria-pressed={view===tab} onClick={()=>setView(tab)}>{tab}</button>)}</div>
+    <div className="pool-actions">{(farm.off?['Formation','Event development']:['Formation','Telemetry','Compare runs','Event development']).map(tab=><button key={tab} aria-pressed={view===tab} onClick={()=>setView(tab)}>{tab}</button>)}</div>
     {view==='Formation'&&<div className="pool-actions">
       <input aria-label="Setup name" placeholder="Setup name" maxLength={80} value={title} onChange={e=>setTitle(e.target.value)}/>
       <button disabled={!title.trim()} onClick={()=>{
@@ -132,29 +157,16 @@ function PartyDesk({library,saveLibrary,restore,data,party,update,index,storage,
         if(saved&&confirm('Replace this local party plan with '+saved.name+'? Imported observations stay with this party.'))restore(saved.party);
       }}><option value="" disabled>Restore setup ({library.length})</option>{library.map((item,i)=><option key={item.name} value={i}>{item.name}</option>)}</select>
     </div>}
-    {view==='Formation'&&<details><summary>Contract advisor &middot; Briv and Ellywick</summary>
-      <p>Account snapshot {snapshot?.provenance?.imported_at??'unavailable'} &middot; Estimated gold contracts assume 120 item levels randomly distributed across uncapped slots. Recheck after each batch.</p>
-      {['Briv','Ellywick'].map(name=>{
-        const id=data.champions.find(c=>c.name===name)?.id;
-        const plan=contractPlan(name,snapshot?.champions.find(c=>c.id===id));
-        return <article key={name}><strong>{name} &middot; {name==='Briv'?'Guaranteed 3J':'Gem cap with Celestial Suite'}</strong>
-          {!plan?<p>No verified target for this gear and feat combination.</p>:<>
-            <p>Slot {plan.slot} &middot; {plan.level} / {plan.target} &middot; {plan.gap} levels left</p>
-            <p>{!plan.gap?'Target reached. Save your contracts.':plan.gold==null?'Incomplete gear data.':('About '+plan.gold+' gold contracts across '+plan.slots+' uncapped slots. Finish with small contracts.')}</p>
-            {name==='Briv'&&<p>Extra levels can introduce 4J. Check boss landings, stacking zone and weighted G/H before and after the change.</p>}
-          </>}
-        </article>;
-      })}
-    </details>}
-    {view==='Formation'&&<Formation data={data} accountId={account?.id} reference={reference} party={party} update={update} observations={runs}/>}
+    {view==='Formation'&&<Formation synced={synced} data={data} accountId={account?.id} reference={reference} party={party} update={update} observations={all.filter(r=>!session||r.session===session)}/>}
     <div hidden={view!=='Telemetry'&&view!=='Compare runs'}>
     <article>
-      <details open={!feed}><summary>Import party telemetry</summary>
-      <p>Choose telemetry.json for this account. For lineups, use the picker again and select briv_runs.formations.csv together with daily .log files from runs. Files stay in this tab.</p>
+      {farm.controls}
+      {!farm.feed&&<details open={!feed}><summary>Import party telemetry</summary>
+      <p>Choose telemetry.json for this party. For legacy lineups, use the picker again and select briv_runs.formations.csv together with daily .log files from runs. Files stay in this tab.</p>
       <input type="file" multiple accept=".json,.csv,.log" aria-label="Import farm observations" onChange={load}/>
-      </details>
+      </details>}
       {error&&<p role="alert">{error}</p>}
-      {feed&&<div className="pool-actions"><select aria-label="Farm session" value={session} onChange={e=>{setPace(null);setSession(e.target.value);}}><option value="">All sessions</option>{sessions.map(s=><option key={s} value={s}>{s} ({all.filter(r=>r.session===s).length} runs)</option>)}</select><span>Snapshot {feed.generated} · {feed.runs.length} completed runs</span><button type="button" onClick={()=>{onFeed(null);setSession('');setPace(null);}}>Clear import</button></div>}
+      {feed&&<div className="pool-actions"><select aria-label="Farm session" value={session} onChange={e=>{setPace(null);setSession(e.target.value);}}><option value="">All sessions</option>{sessions.map(s=><option key={s} value={s}>{s} ({all.filter(r=>r.session===s).length} runs)</option>)}</select><span>Snapshot {feed.generated} · {feed.runs.length} completed runs</span>{!farm.feed&&<button type="button" onClick={()=>{onFeed(null);setSession('');setPace(null);}}>Clear import</button>}</div>}
       {feed&&view==='Compare runs'&&<><div className="pool-actions">
         <label><input type="checkbox" checked={skip} onChange={e=>setSkip(e.target.checked)}/> Skip first runs</label>
 
@@ -164,10 +176,10 @@ function PartyDesk({library,saveLibrary,restore,data,party,update,index,storage,
       <details open><summary>Formation and settings comparison</summary>
         <p>Most frequent nonempty lineup in zone samples. Hover for slot IDs. Settings show reset / stack / wait (ms) / minimum zone / haste / LevelUp / RNG. Unknown groups may mix squads.</p>
         <div className="pool-scroll"><table><thead><tr>{['Lineup','Settings','Runs','Failures','Excluded','G/H'].map(h=><th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{[...groups].map(([key,rows])=>{const s=summary(rows);return <tr key={key}><td title={rows[0].team}>{rows[0].team.split('/').map(id=>data.champions.find(c=>String(c.id)===id)?.name??id).join(' / ')}</td><td>{rows[0].config}</td><td>{s.count}</td><td>{s.failures}</td><td>{s.excluded}</td><td>{fmt(s.rate)}</td></tr>;})}</tbody></table></div>
+        <tbody>{[...groups].map(([key,rows])=>{const s=summary(rows);return <tr key={key}><td title={rows[0].team}>{rows[0].team.split('/').map(id=>data.champions.find(c=>String(c.id)===id)?.name??id).join(' / ')}</td><td title={rows[0].fingerprint??undefined}>{rows[0].config}{rows[0].fingerprint&&<small> &middot; {rows[0].fingerprint.slice(0,8)}</small>}</td><td>{s.count}</td><td>{s.failures}</td><td>{s.excluded}</td><td>{fmt(s.rate)}</td></tr>;})}</tbody></table></div>
       </details></>}
     </article>
-    <div hidden={view!=='Telemetry'}>{feed&&<Telemetry source={source} storage={storage+':dashboard'} onStats={setPace}/>}</div>
+    <div hidden={view!=='Telemetry'}>{feed&&<Telemetry source={source} storage={storage+(farm.feed?':farm':':dashboard')} onStats={setPace}/>}</div>
     </div>
     {view==='Event development'&&!selected&&<p>Sync the event library to choose a champion.</p>}
     {view==='Event development'&&selected&&account&&<article><div className="pool-actions"><h3>Event development</h3>

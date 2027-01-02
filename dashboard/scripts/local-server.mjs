@@ -1,4 +1,6 @@
 import http from 'node:http';
+import {farmExport} from '../local/farm-export.mjs';
+import {partyReader} from '../local/party-overview.mjs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import fs from 'node:fs';
@@ -23,6 +25,8 @@ import {createRedemptionSession} from '../local/code-redemption.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const dist=path.join(root,'dashboard/dist'),privateDir=path.join(root,'private/local-store');
 fs.mkdirSync(privateDir,{recursive:true});
+const farm=farmExport(process.env.IC_ROSTER_TELEMETRY_DIR,privateDir);
+const partyOverview=partyReader(path.join(root,'private/sync-archive'));
 const syncArchives=createSyncArchiveStore(path.join(root,'private/sync-archive'),{settingsFile:path.join(root,'private/settings.json')});
 const archiveMaintenance=await syncArchives.maintain();
 if(archiveMaintenance.converted||archiveMaintenance.pruned||archiveMaintenance.failed)console.log('Sync archive maintenance:',JSON.stringify(archiveMaintenance));
@@ -67,7 +71,7 @@ async function oracleSetting(name){
 }
 const bucket={async get(key){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json');if(!fs.existsSync(file))return null;const value=JSON.parse(fs.readFileSync(file,'utf8'));return {etag:value.etag,json:async()=>JSON.parse(value.text)};},async put(key,text,options={}){const file=path.join(privateDir,crypto.createHash('sha256').update(key).digest('hex')+'.json'),previous=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;if(options.onlyIf instanceof Headers&&previous)return null;if(options.onlyIf?.etagMatches&&options.onlyIf.etagMatches!==previous?.etag)return null;const etag=crypto.createHash('sha256').update(text).digest('hex');fs.writeFileSync(file+'.tmp',JSON.stringify({etag,text}));fs.renameSync(file+'.tmp',file);return {etag};}};
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml'};
-const assets={};for(const name of ['index.html','styles.css','app.js','public-setup.mjs','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-icon.svg','markdown-view.mjs','event-planner.mjs','variant-restrictions.mjs','variant-rules.mjs','event-mechanics.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
+const assets={};for(const name of ['index.html','styles.css','party-snapshot.css','app.js','public-setup.mjs','credits-footer.mjs','formation-workspace.mjs','domain.mjs','oracle-context.mjs','oracle-ui.mjs','oracle-icon.svg','markdown-view.mjs','event-planner.mjs','variant-restrictions.mjs','variant-rules.mjs','event-mechanics.mjs','feature-state.mjs','vendor/marked.esm.js'])assets['/'+name]={body:fs.readFileSync(path.join(dist,name),'utf8'),type:types[path.extname(name)]};
 assets['/dragon-ornament.webp']={body:fs.readFileSync(path.join(dist,'dragon-ornament.webp')),type:'image/webp'};
 for(const name of ['logo.png','icons-unframed.png','banner-scroll.png'])assets['/assets/branding/'+name]={body:fs.readFileSync(path.join(dist,'assets/branding',name)),type:'image/png'};
 assets['/data.json']={body:JSON.stringify(data),type:'application/json'};
@@ -166,10 +170,46 @@ async function handleRequest(req,res){
     }
     if(url.pathname==='/settings'&&req.method==='GET'){send(res,200,fs.readFileSync(path.join(root,'dashboard/local/settings.html'),'utf8'),'text/html; charset=utf-8');return;}
     if(url.pathname==='/api/local/connections'&&req.method==='GET'){send(res,200,{api_connected:!!(await oracleSetting('OPENROUTER_API_KEY')),accounts:gameStatus()});return;}
+    if(url.pathname==='/api/local/party-overview'&&req.method==='GET'){
+      const accountId=url.searchParams.get('account_id');
+      if(!data.accounts.some(a=>a.id===accountId)){send(res,404,{error:'Unknown account.'});return;}
+      try{send(res,200,await partyOverview(data,accountId));}
+      catch{send(res,503,{error:'Saved party data unavailable. Refresh your roster to try again.'});}
+      return;
+    }
     if(url.pathname==='/api/local/champion-reference'&&req.method==='GET'){
       try{send(res,200,await rankedChampions());}catch{send(res,502,{error:'Champion wiki is unavailable. Try again shortly.'});}return;
     }
     const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>40000){send(res,413,{error:'Request too large'});return;}chunks.push(chunk);}const body=Buffer.concat(chunks);
+    if(url.pathname==='/api/local/champion-goals'&&['GET','POST'].includes(req.method)){
+      const account=url.searchParams.get('account'),champion=Number(url.searchParams.get('champion'));
+      if(!data.accounts.some(a=>a.id===account)||!data.champions.some(c=>c.id===champion)){
+        send(res,404,{error:'Unknown account or champion.'});return;
+      }
+      const key=JSON.stringify(['champion-goals',account,champion]);
+      const current=await bucket.get(key);
+      if(req.method==='GET'){send(res,200,current?await current.json():{goals:[],revision:''});return;}
+      let input;
+      try{input=JSON.parse(body.toString());}catch{}
+      const goals=input?.goals;
+      if(!Array.isArray(goals)||goals.length>30||!goals.every(g=>typeof g?.title==='string'&&g.title.trim()&&g.title.length<=60&&
+        typeof g.squad==='string'&&g.squad.length<=160&&Number.isInteger(g.slot)&&g.slot>=1&&g.slot<=6&&
+        Number.isInteger(g.target)&&g.target>=1&&g.target<=10000000)){
+        send(res,400,{error:'Invalid goals.'});return;
+      }
+      const saved={revision:crypto.randomUUID(),goals:goals.map(({title,squad,slot,target})=>({title,squad,slot,target}))};
+      if(input.revision!==(current?(await current.json()).revision:'')||!await bucket.put(key,JSON.stringify(saved),{onlyIf:current?{etagMatches:current.etag}:new Headers()})){
+        send(res,409,{error:'Goals changed.'});return;
+      }
+      send(res,200,saved);return;
+    }
+    if(url.pathname==='/api/local/farm-export'&&['GET','POST'].includes(req.method)){
+      try{
+        const [code,result]=farm(data.accounts,url.searchParams,req.method==='POST'?JSON.parse(body.toString()):undefined);
+        send(res,code,result);
+      }catch{send(res,500,{error:'Cannot access the farm connection.'});}
+      return;
+    }
     if(url.pathname==='/api/local/setup'&&(req.method==='GET'||req.method==='POST')){
       const file=path.join(privateDir,'onboarding.json');
       if(req.method==='POST'){

@@ -4,6 +4,7 @@
 <style>main{max-width:760px;margin:20px auto;padding:16px}section{padding:18px;border:1px solid var(--border);background:var(--surface);border-radius:9px;margin:14px 0}label{display:block;font-size:12px;margin:12px 0}input,select{display:block;width:100%;padding:9px;margin-top:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit}h1,h2{font-weight:400}p{line-height:1.5;color:var(--muted);font-size:12px}.account-row{display:flex;align-items:end;gap:12px}.account-row label{flex:1;margin:0}.account-row button{white-space:nowrap;padding:10px}.actions{display:flex;gap:10px;align-items:center;margin-top:10px}button:disabled{opacity:.5;cursor:default}.preference-checkbox{display:flex;align-items:center;gap:9px}.preference-checkbox input{width:auto;margin:0}[data-embedded=true] main{margin:0 auto;padding:0 12px 12px}[data-embedded=true] .standalone-heading{display:none}#message:empty{display:none}</style>
 <main><div class="standalone-heading"><a href="/">← Roster Lab</a><h1>Settings</h1></div>
 <section><h2>Display preferences</h2><label>Theme<select id="settings-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd">Trials &amp; Tribulations (and Trolls)</option></select></label><label class="preference-checkbox"><input id="show-spoilers" type="checkbox">Show spoilers</label><p id="preference-status" role="status"></p></section>
+<section><h2>Telemetry</h2><label class="preference-checkbox"><input type="checkbox" id="telemetry-enabled" disabled>Enable Telemetry for this server</label><p role="status" id="telemetry-status"></p></section>
 <section><h2>Event data</h2><button type="button" id="sync-events">Sync events</button><p id="event-sync-status" role="status"></p></section>
 <section><h2>Game account sync</h2><div class="account-row"><label>Account<select id="account"></select></label><button type="button" id="sync-roster">Sync roster</button></div><p id="game-status" role="status">Checking connection…</p><p id="message" role="status"></p>
 <form id="game"><label>Game userId<input name="user_id" autocomplete="off" required></label><label>Game hash<input name="hash" type="password" autocomplete="off" required></label><button>Save</button></form><div class="actions"><button id="disconnect" type="button">Disconnect selected account</button></div><p>Credentials are encrypted locally, kept separate for each account, and never displayed after saving.</p></section>
@@ -15,6 +16,27 @@ const notify=(type,extra={})=>{if(parent!==window)parent.postMessage({type,...ex
 const spoilerSetting=document.querySelector('#show-spoilers'),preferenceStatus=document.querySelector('#preference-status'),theme=document.querySelector('#settings-theme');
 try{theme.value=localStorage.getItem('ic-roster-lab.theme')??'dnd';}catch{theme.value='dnd';}
 theme.addEventListener('change',()=>{if(theme.value==='system')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme.value;try{localStorage.setItem('ic-roster-lab.theme',theme.value);notify('settings-theme',{theme:theme.value});preferenceStatus.textContent='Saved in this browser.';}catch{preferenceStatus.textContent='Could not save this browser preference.';}});
+const telemetryToggle=document.querySelector('#telemetry-enabled'),telemetryStatus=document.querySelector('#telemetry-status');
+async function telemetrySettings(save=false){
+  telemetryToggle.disabled=true;
+  try{
+    const url='/api/local/farm-export';
+    if(save){
+      const result=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:telemetryToggle.checked,revision:telemetryToggle.dataset.revision})});
+      if(!result.ok)throw Error();
+      window.parent.dispatchEvent(new Event('lab-telemetry'));
+    }
+    const response=await fetch(url+'?settings');
+    if(!response.ok)throw Error();
+    const config=await response.json();
+    telemetryToggle.checked=config.enabled;
+    telemetryToggle.dataset.revision=config.revision;
+    telemetryStatus.textContent=!config.enabled?'Off. Your assignment and files are preserved.':config.mounted?'Export directory configured. Manage the connection under Parties.':'Manual imports available. No export directory mounted.';
+    telemetryToggle.disabled=false;
+  }catch{telemetryStatus.textContent='Cannot verify settings. Reopen Settings to retry.';}
+}
+telemetryToggle.onchange=()=>telemetrySettings(true);
+telemetrySettings();
 spoilerSetting.checked=getSpoilersPreference();subscribeSpoilersPreference(enabled=>{spoilerSetting.checked=enabled;});
 spoilerSetting.addEventListener('change',()=>{try{setSpoilersPreference(spoilerSetting.checked);notify('settings-spoilers',{enabled:spoilerSetting.checked});preferenceStatus.textContent='Saved in this browser.';}catch{spoilerSetting.checked=getSpoilersPreference();preferenceStatus.textContent='Could not save this browser preference.';}});
 let accounts=[],busy=false;

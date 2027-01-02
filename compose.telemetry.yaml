@@ -1,0 +1,11 @@
+services:
+  rosterlab:
+    environment:
+      IC_ROSTER_TELEMETRY_DIR: /telemetry
+    volumes:
+      - type: bind
+        source: ${IC_TELEMETRY_EXPORT_DIR:?Set IC_TELEMETRY_EXPORT_DIR to the dedicated export directory}
+        target: /telemetry
+        read_only: true
+        bind:
+          create_host_path: false

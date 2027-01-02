@@ -37,7 +37,9 @@ export function Telemetry({source,storage,onStats}){
   return <iframe ref={ref} title="Party telemetry" sandbox="allow-scripts allow-modals allow-forms" srcDoc={html}/>;
 }
 
-export function Formation({data,accountId,reference,party,update,observations}){
+import {PartySnapshot,ObservedLineup} from "./party-snapshot.jsx";
+
+export function Formation({synced,data,accountId,reference,party,update,observations}){
   const [fav,setFav]=useState('Q');
   const roster=accountRoster(data,accountId);
   const squads=scoped(data,'formation_instances',accountId)
@@ -61,7 +63,7 @@ export function Formation({data,accountId,reference,party,update,observations}){
     const cards=teamView(data,accountId,squad.name,{},id).cards;
     if(cards.length>10&&!confirm('This squad has more than ten members. Use the first ten as a starting point?'))return;
     if(slots.some(c=>c?.name)&&!confirm('Replace this favorite with the squad defaults?'))return;
-    save({squad:id,slots:cards.slice(0,10).map(c=>({name:c.name}))});setFocus(0);
+    save({ordered:false,squad:id,slots:cards.slice(0,10).map(c=>({name:c.name}))});setFocus(0);
   }
   const lineups=[...new Set(observations.map(r=>r.team).filter(team=>team!=='Unknown'))];
   const names=team=>team.split('/').map(id=>id==='-'?'':roster.find(c=>String(c.identity.id)===id)?.name??'Unknown #'+id);
@@ -69,10 +71,18 @@ export function Formation({data,accountId,reference,party,update,observations}){
     if(!team||team.split('/').length>10)return;
     if(slots.some(c=>c?.name)&&!confirm('Replace this favorite with the observed positions?'))return;
     const next=names(team).map(name=>slots.find(s=>name&&s?.name===name)??{name});
-    save({squad:null,slots:next});setFocus(0);
+    save({ordered:false,squad:null,slots:next});setFocus(0);
   }
-  const columns=(party.layout??'2-3-3-2').split('-').map(Number);
-  const positions=columns.flatMap((count,col)=>Array.from({length:count},(_,i)=>({gridColumn:col+1,gridRow:(6-count+i*2)+' / span 2'})));
+  function loadSnapshot(ids){
+    if((setup.squad||slots.some(s=>s&&Object.values(s).some(Boolean)))&&
+       !confirm('Replace local '+fav+' including specialization and familiar notes? The game will not change.'))return;
+    const lookup=new Map(data.champions.map(c=>[Number(c.id),c.name]));
+    const next=ids.map(id=>({name:id==null?'':lookup.get(id)??'Unknown #'+id}));
+    update({[fav]:{squad:null,slots:next,ordered:true}});
+    setFocus(0);
+  }
+  const columns=setup.ordered?slots.map(()=>1):(party.layout??'2-3-3-2').split('-').map(Number);
+  const positions=columns.flatMap((count,col)=>Array.from({length:count},(_,i)=>({gridColumn:col+1,gridRow:setup.ordered?1:(6-count+i*2)+' / span 2'})));
   const conflicts=roster.filter(c=>slots.some((s,i)=>i!==focus&&s?.name&&find(s.name)?.identity.seat===c.identity.seat));
   const squad=squads.find(s=>s.id===setup.squad);
   return <article>
@@ -81,9 +91,12 @@ export function Formation({data,accountId,reference,party,update,observations}){
       <select aria-label="Start from squad" value="" onChange={e=>loadSquad(e.target.value)}><option value="">Start from squad…</option>{squads.map(s=><option key={s.id} value={s.id}>{s.name} · v{s.version??1}</option>)}</select>
       {['Q','W','E'].filter(f=>party[f]&&f!==fav).map(f=><button key={f} onClick={()=>{if(!slots.some(c=>c?.name)||confirm('Replace '+fav+' with a copy of '+f+'?'))update({[fav]:party[f]});}}>Copy from {f}</button>)}
     </div>
+    <PartySnapshot party={synced} data={data} fav={fav} onLoad={loadSnapshot}/>
+    <ObservedLineup data={data} observations={observations} slots={slots} fav={fav} onLoad={loadSnapshot}/>
     <p>{squad?squad.name+' · v'+(squad.version??1)+' · ':''}Local draft · Choose a position to edit. This does not change the game.</p>
     <div className="pool-actions">
-      <label>Columns, back to front <select value={party.layout??'2-3-3-2'} onChange={e=>{update({layout:e.target.value});setFocus(0);}}>
+      <label>Layout <select value={setup.ordered?'order':party.layout??'2-3-3-2'} onChange={e=>{update({layout:e.target.value,[fav]:{...setup,ordered:false}});setFocus(0);}}>
+        {setup.ordered&&<option value="order">Synced slot order</option>}
         {['2-3-3-2','1-2-3-2-1','1-2-3-4','4-3-2-1','2-2-2-2-2','3-2-3-2','2-3-2-3'].map(x=><option key={x}>{x}</option>)}
       </select></label>
       {lineups.length>0&&<select aria-label="Use observed lineup" value="" onChange={e=>loadObserved(e.target.value)}><option value="">Use observed lineup...</option>{lineups.map(team=><option key={team} value={team}>{names(team).join(' / ')}</option>)}</select>}

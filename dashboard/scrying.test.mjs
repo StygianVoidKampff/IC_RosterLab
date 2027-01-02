@@ -34,15 +34,63 @@ test('use zone observations instead of reset formation IDs',()=>{
   assert.equal(runs[0].team,'7/8');assert.equal(runs[1].team,'Unknown');
 });
 
-import {contractPlan} from './src/scrying.mjs';
-test('contract advisor excludes capped gear and stops at the gem cap',()=>{
+import {farmingGoals,progress} from './src/champion-goals.mjs';
+test('champion milestones use synced caps, feat state and uncapped slots',()=>{
   const gear=Array.from({length:6},(_,i)=>({slot:i+1,item_level:676,gild:2,rarity:4}));
   gear[5].item_level_cap=676;
   const state={owned:true,gear};
-  assert.equal(contractPlan('Briv',state).gold,40);
-  assert.equal(contractPlan('Ellywick',state),null);
+  assert.equal(progress(state,farmingGoals('Briv',state)[0]).gold,40);
+  assert.equal(farmingGoals('Ellywick',state)[0].requires,'The Celestial Suite');
   state.feats={owned:[{id:1,name:'The Celestial Suite'}],equipped_ids:[1]};
-  assert.equal(contractPlan('Ellywick',state).gold,0);
-  gear[3].item_level=1626;
-  assert.equal(contractPlan('Briv',state).gold,0);
+  assert.equal(farmingGoals('Ellywick',state)[0].requires,null);
+  gear[2].item_level_cap=419;
+  assert.equal(farmingGoals('Sentry',state)[0].target,419);
+  assert.equal(progress(null,{slot:2,target:1}),null);
+});
+
+import {farmExport} from './local/farm-export.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+test('1.1 embedded positions and configuration override local event IDs',()=>{
+  const metadata={championIds:[58,null,75],configurationFingerprint:'a'.repeat(64),configuration:{resetZone:650,levelUpEnabled:false}};
+  const {runs}=readSnapshot(snapshot([row(1,{metadata}),row(2,{metadata:{championIds:[null]}})]));
+  assert.equal(runs[0].team,'58/-/75');
+  assert.equal(runs[0].fingerprint,metadata.configurationFingerprint);
+  assert.match(runs[0].config,/^650 .*false/);
+  assert.equal(runs[1].team,'Unknown');
+});
+test('farm export requires assignment, isolates parties and handles replacement',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lab-farm-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'telemetry.json');
+  const accounts=[{id:'a'},{id:'b'}];
+  const query=new URLSearchParams({account:'a',party:1});
+  const call=(input,q=query)=>farmExport(dir,dir)(accounts,q,input);
+  assert.equal(call()[1].status,'missing');
+  fs.writeFileSync(file,JSON.stringify(snapshot([row(1)])));
+  assert.equal(call()[1].source,undefined);
+  const assign={revision:'',target:{account:'a',party:1}};
+  assert.equal(call({...assign,target:{account:'z',party:1}})[0],400);
+  assert.equal(call(assign)[0],200);
+  assert.equal(call(assign)[0],409);
+  for(const q of ['account=a&party=2','account=b&party=1'])
+    assert.equal(call(undefined,new URLSearchParams(q))[1].source,undefined);
+  const {source,stamp,revision}=call()[1];
+  assert.equal(source.runs.length,1);
+  assert.equal(call({revision,enabled:false})[0],200);
+  assert.deepEqual(call()[1],{status:'off'});
+  const config=call(undefined,new URLSearchParams('settings'))[1];
+  assert.equal(config.enabled,false);
+  assert.equal(call({revision:config.revision,enabled:true})[0],200);
+  assert.equal(call()[1].source.runs.length,1);
+  query.set('stamp',call()[1].stamp);
+  assert.equal(call()[1].source,undefined);
+  fs.writeFileSync(file,'{');
+  assert.equal(call()[1].status,'invalid');
+  fs.writeFileSync(file,JSON.stringify(snapshot([row(1),row(2)])));
+  assert.equal(call()[1].source.runs.length,2);
+  assert.equal(call({target:null,revision:call()[1].revision})[0],200);
+  assert.equal(call()[1].source,undefined);
 });
