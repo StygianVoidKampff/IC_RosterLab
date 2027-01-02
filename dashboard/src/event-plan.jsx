@@ -1,4 +1,4 @@
-import {ScryingPool} from './scrying.jsx';
+import {Calculator,ScryingPool} from './scrying.jsx';
 import {latestSnapshot} from '../dist/domain.mjs';
 import {portraitCatalog,portraitPlan} from './roster-portrait.jsx';
 import {ByteGlowButton} from './byteglow-button.jsx';
@@ -33,6 +33,12 @@ export function EventPlan({partyContainer,parties,data,accountId,workspaceContai
     eligibility:c=>{setLookup(c.name);setWorkspaceView('eligibility');onOpenEvents();}
   });
   const [championsByEdition,setChampionsByEdition]=useState({});
+  const [rates,setRates]=useState({});
+  useEffect(()=>{
+    const reset=()=>setRates({});
+    window.addEventListener('lab-telemetry',reset);
+    return ()=>window.removeEventListener('lab-telemetry',reset);
+  },[]);
   const [observations,setObservations]=useState({});
   const [workspaceView,setWorkspaceView]=useState('eligibility');
   useEffect(()=>{setWorkspaceView('eligibility');setLookup('');},[generalRequest]);
@@ -107,7 +113,8 @@ export function EventPlan({partyContainer,parties,data,accountId,workspaceContai
       {expanded&&<div className="event-lifecycle-control" ref={lifecycleControl}/>}
     </div>
     {error&&<p className="event-plan-error" role="alert">{error}</p>}
-    {parties&&partyContainer&&createPortal(<ScryingPool key={accountId} data={data} feeds={observations[accountId]??{}}
+    {document.getElementById('lab-calculator')&&createPortal(<Calculator key={accountId} data={data} accountId={accountId} snapshot={latestSnapshot(data,accountId)} rate={rates[accountId]} edition={event?eventEdition(event):null} selected={selectedEventChampion} events={event?.champions??[]}/>,document.getElementById('lab-calculator'))}
+    {parties&&partyContainer&&createPortal(<ScryingPool onRate={value=>setRates(r=>({...r,[accountId]:value}))} key={accountId} data={data} feeds={observations[accountId]??{}}
         onFeed={(index,feed)=>setObservations(old=>({...old,[accountId]:{...old[accountId],[index]:feed}}))}
         account={data.accounts.find(a=>a.id===accountId)} snapshot={latestSnapshot(data,accountId)}
         edition={event?eventEdition(event):null} champions={event?.champions??[]} reference={visibleReference}

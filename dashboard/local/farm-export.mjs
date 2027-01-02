@@ -11,8 +11,8 @@ export function farmExport(directory,store){
   }
   return function handle(accounts,query,input){
     const binding=read();
-    const enabled=binding.enabled??true;
-    const config={enabled,mounted:!!directory,revision:binding.revision};
+    const enabled=binding.enabled??!!binding.target;
+    const config={enabled,mounted:!!directory,target:binding.target,revision:binding.revision};
     if(input===undefined&&query.has('settings'))return [200,config];
     if(input===undefined&&!enabled)return [200,{status:'off'}];
     if(input===undefined&&!directory)return [200,{status:'disabled'}];

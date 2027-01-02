@@ -1,19 +1,8 @@
-# Parties and Telemetry
+# Telemetry and calculator
 
-Open **Parties** in the main navigation. Select a party for the current account, give it a name, assignment and adventure, then use Formation, Telemetry, Compare runs or Event development. Four local party slots are planning aids. They do not identify unlocked parties on the server. No AI, game writes or running AHK process are required.
+Open the potion in the header from any workspace. Gems projects earnings from a manual rate or the last telemetry view opened for this account. Event packs estimates spending and full Epic odds. Blacksmithing opens champion goals. Squad estimates a minimum contract budget for primary members at a chosen average item level.
 
-## Party snapshots
-
-The local server reads party details from the selected account's latest archived sync. Each party shows its last known adventure or map status. A local plan can exist without a synced party. Reset gems and area describe that moment only. Use imported runs for hourly rates.
-
-In Formation, choose the lineup at sync or a saved formation (a star marks a favorite). Load it into the selected local Q, W or E draft to copy champions and empty slots in server order. Map geometry, specializations and familiar assignments are not imported. Column layouts are manual sketches. This never writes to the game or associates a telemetry file with a party.
-
-## Prepare and reuse a setup
-
-1. Choose Q, W or E. Start from a saved squad version, an observed lineup after importing logs, or an empty board. Select a column pattern and review slot order against the actual adventure. Patterns are manual sketches, not verified server layouts.
-2. Select a slot, pick an owned champion and review item levels, roles and available specialization choices. Append choices in order or type them. Record familiar assignments. Use Swap to move a champion with its choices. Copy another favorite to avoid rebuilding similar setups.
-3. Save a named set of all three favorites. Restore it to another party on the same account. This copies the local party plan, including assignment and layout. It does not move imported observations. Use the checklist while setting up the game. Browser data is local to this origin and profile.
-4. Import a snapshot under the party it represents. There is no automatic association between logger sessions and game parties. Confirm the session before interpreting results. Trials assignments do not imply the Briv logger tracks Trials progress.
+Telemetry is optional and hidden by default on new installations. Existing connected installations remain enabled. The formation notebook and party drafts are retained in source and browser storage while the formation workflow is under development.
 
 ## Farm analysis
 
@@ -33,9 +22,9 @@ Set IC_TELEMETRY_EXPORT_DIR on the Docker host to the absolute directory contain
 
 If the collector publishes root-only files (0600), use compose.telemetry-reader.yaml instead of compose.telemetry.yaml. Its isolated, networkless helper reads only the export mount and publishes an atomic copy every 15 seconds when changed. Roster Lab reads the copy through a read-only named volume. The copy persists when the collector stops or the UI is disabled. Keep this volume private and use a separate Compose project for each source. Stop the helper separately to suspend copying.
 
-Choose the account, then **Parties > party number > Telemetry > Connect**. Confirm the assignment. One assignment is stored for this server, shared across browsers. Disconnect before changing the player or logger behind the directory. The export has no verified account or party identity. Reassigning moves access to the complete history. Neither action edits the export.
+Choose the account and party under **Settings > Telemetry > Farm export assignment**. Confirm the assignment. One assignment is stored for this server, shared across browsers. Disconnect before changing the player or logger behind the directory. The export has no verified account or party identity. Reassigning moves access to the complete history. Neither action edits the export.
 
-While viewing the assigned party, the app checks every minute. Check now forces a check. Each new valid snapshot replaces the previous one, including corrected runs. A failed refresh retains the last good snapshot in the open view. The timestamp shows file generation time and does not indicate whether the logger is running. Use IC_Telemetry's Watch.cmd for ongoing publication or RefreshHeadless.cmd for a single update.
+While viewing the assigned party, the app checks every minute. Reopen Telemetry to check immediately. Each new valid snapshot replaces the previous one, including corrected runs. A failed refresh retains the last good snapshot in the open view. The timestamp shows file generation time and does not indicate whether the logger is running. Use IC_Telemetry's Watch.cmd for ongoing publication or RefreshHeadless.cmd for a single update.
 
 ### Manual imports
 

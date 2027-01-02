@@ -4,7 +4,7 @@
 <style>main{max-width:760px;margin:20px auto;padding:16px}section{padding:18px;border:1px solid var(--border);background:var(--surface);border-radius:9px;margin:14px 0}label{display:block;font-size:12px;margin:12px 0}input,select{display:block;width:100%;padding:9px;margin-top:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;font:inherit}h1,h2{font-weight:400}p{line-height:1.5;color:var(--muted);font-size:12px}.account-row{display:flex;align-items:end;gap:12px}.account-row label{flex:1;margin:0}.account-row button{white-space:nowrap;padding:10px}.actions{display:flex;gap:10px;align-items:center;margin-top:10px}button:disabled{opacity:.5;cursor:default}.preference-checkbox{display:flex;align-items:center;gap:9px}.preference-checkbox input{width:auto;margin:0}[data-embedded=true] main{margin:0 auto;padding:0 12px 12px}[data-embedded=true] .standalone-heading{display:none}#message:empty{display:none}</style>
 <main><div class="standalone-heading"><a href="/">← Roster Lab</a><h1>Settings</h1></div>
 <section><h2>Display preferences</h2><label>Theme<select id="settings-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="dnd">Trials &amp; Tribulations (and Trolls)</option></select></label><label class="preference-checkbox"><input id="show-spoilers" type="checkbox">Show spoilers</label><p id="preference-status" role="status"></p></section>
-<section><h2>Telemetry</h2><label class="preference-checkbox"><input type="checkbox" id="telemetry-enabled" disabled>Enable Telemetry for this server</label><p role="status" id="telemetry-status"></p></section>
+<section><h2>Telemetry</h2><label class="preference-checkbox"><input type="checkbox" id="telemetry-enabled" disabled>Enable Telemetry for this server</label><p role="status" id="telemetry-status"></p><label id="farm-source" hidden>Farm export assignment<select id="farm-target"></select></label></section>
 <section><h2>Event data</h2><button type="button" id="sync-events">Sync events</button><p id="event-sync-status" role="status"></p></section>
 <section><h2>Game account sync</h2><div class="account-row"><label>Account<select id="account"></select></label><button type="button" id="sync-roster">Sync roster</button></div><p id="game-status" role="status">Checking connection…</p><p id="message" role="status"></p>
 <form id="game"><label>Game userId<input name="user_id" autocomplete="off" required></label><label>Game hash<input name="hash" type="password" autocomplete="off" required></label><button>Save</button></form><div class="actions"><button id="disconnect" type="button">Disconnect selected account</button></div><p>Credentials are encrypted locally, kept separate for each account, and never displayed after saving.</p></section>
@@ -32,6 +32,29 @@ async function telemetrySettings(save=false){
     telemetryToggle.checked=config.enabled;
     telemetryToggle.dataset.revision=config.revision;
     telemetryStatus.textContent=!config.enabled?'Off. Your assignment and files are preserved.':config.mounted?'Export directory configured. Manage the connection under Parties.':'Manual imports available. No export directory mounted.';
+    const target=document.querySelector('#farm-target');
+    document.querySelector('#farm-source').hidden=!config.enabled||!config.mounted;
+    if(config.enabled&&config.mounted){
+      const choices=await (await fetch('/api/local/connections')).json();
+      target.replaceChildren(new Option('Disconnected',''));
+      for(const a of choices.accounts)for(let party=1;party<=4;party++){
+        const option=new Option(a.label+' / Party '+party,JSON.stringify({account:a.id,party}));
+        target.add(option);
+        option.selected=config.target?.account===a.id&&config.target?.party===party;
+      }
+      target.onchange=async()=>{
+        const value=target.value;
+        if(!confirm(value?'Assign the complete farm history to '+target.selectedOptions[0].text+'?':'Disconnect without deleting any files?'))return telemetrySettings();
+        target.disabled=true;
+        try{
+          const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:value?JSON.parse(value):null,revision:config.revision})});
+          if(!r.ok)throw Error();
+          window.parent.dispatchEvent(new Event('lab-telemetry'));
+          await telemetrySettings();
+        }catch{telemetryStatus.textContent='Assignment failed. Reopen Settings to retry.';}
+        finally{target.disabled=false;}
+      };
+    }
     telemetryToggle.disabled=false;
   }catch{telemetryStatus.textContent='Cannot verify settings. Reopen Settings to retry.';}
 }

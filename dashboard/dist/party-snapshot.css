@@ -26,3 +26,8 @@
 .champ-goals small{color:var(--muted)}
 .champ-goals form{align-items:end}
 .champ-goals :is(select,input){display:block;margin-top:4px;max-width:190px}
+
+#lab-calculator{background:var(--surface,#20272a);color:inherit;border:1px solid var(--border);border-radius:12px;width:min(650px,95vw);max-height:92vh;margin:auto 1vw auto auto;padding:18px}
+#lab-calculator::backdrop{background:#0006}
+#lab-calculator .scrying{display:grid;gap:12px}
+.workspace-mode-switch button[hidden],#farm-source[hidden]{display:none!important}

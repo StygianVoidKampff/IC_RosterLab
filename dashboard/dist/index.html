@@ -14,8 +14,9 @@
   <div class="shell">
     <header class="topbar">
       <div class="app-brand"><img src="assets/branding/logo.png" alt=""/><img class="app-brand-banner" src="assets/branding/banner-scroll.png" alt="IC Roster Lab"/></div>
-      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true"><span class="brand-icon brand-icon-formations" aria-hidden="true"></span>Squads</button><button type="button" data-lab-mode="champions" aria-pressed="false"><span class="brand-icon brand-icon-champions" aria-hidden="true"></span>Champions</button><button type="button" data-lab-mode="event-plan" aria-pressed="false"><span class="brand-icon brand-icon-eligibility" aria-hidden="true"></span>Eligibility</button><button type="button" data-lab-mode="parties" aria-pressed="false">Parties</button></nav>
+      <nav class="workspace-mode-switch" aria-label="Workspace mode"><button type="button" data-lab-mode="lab" aria-pressed="true"><span class="brand-icon brand-icon-formations" aria-hidden="true"></span>Squads</button><button type="button" data-lab-mode="champions" aria-pressed="false"><span class="brand-icon brand-icon-champions" aria-hidden="true"></span>Champions</button><button type="button" data-lab-mode="event-plan" aria-pressed="false"><span class="brand-icon brand-icon-eligibility" aria-hidden="true"></span>Eligibility</button><button type="button" data-lab-mode="parties" hidden aria-pressed="false">Telemetry</button></nav>
       <div class="account-controls">
+        <button id="open-calculator" class="header-icon-button" type="button" title="Calculator" aria-label="Calculator"><span class="brand-icon brand-icon-potion" aria-hidden="true"></span></button>
         <div id="chest-codes"></div>
   <select id="account" class="header-account-picker" aria-label="Game account"></select>
         <button id="roster-refresh" class="header-icon-button" type="button" aria-label="Refresh all sources and accounts" title="Refresh events, champions, codes and all connected accounts" disabled><span class="brand-icon brand-icon-refresh" aria-hidden="true"></span></button>
@@ -65,7 +66,7 @@
     <main id="main" aria-label="Squads" tabindex="-1"><p class="empty">Loading your teams…</p></main>
     </div>
     <div id="champion-reference" hidden></div>
-    <div id="parties" hidden></div>
+    <dialog id="lab-calculator" aria-label="Calculator"></dialog><div id="parties" hidden></div>
     <div id="event-plan" hidden></div>
     <lab-footer></lab-footer>
   </div>

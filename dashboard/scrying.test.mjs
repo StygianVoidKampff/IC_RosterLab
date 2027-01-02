@@ -68,10 +68,12 @@ test('farm export requires assignment, isolates parties and handles replacement'
   const accounts=[{id:'a'},{id:'b'}];
   const query=new URLSearchParams({account:'a',party:1});
   const call=(input,q=query)=>farmExport(dir,dir)(accounts,q,input);
-  assert.equal(call()[1].status,'missing');
+  assert.equal(call()[1].status,'off');
   fs.writeFileSync(file,JSON.stringify(snapshot([row(1)])));
   assert.equal(call()[1].source,undefined);
-  const assign={revision:'',target:{account:'a',party:1}};
+  assert.equal(call()[1].status,'off');
+  assert.equal(call({revision:'',enabled:true})[0],200);
+  const assign={revision:call()[1].revision,target:{account:'a',party:1}};
   assert.equal(call({...assign,target:{account:'z',party:1}})[0],400);
   assert.equal(call(assign)[0],200);
   assert.equal(call(assign)[0],409);

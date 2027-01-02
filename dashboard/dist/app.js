@@ -281,6 +281,18 @@ try{
     next.closest('article').scrollIntoView({block:'nearest'});
   });
   document.querySelectorAll('[data-lab-mode]').forEach(button=>button.addEventListener('click',()=>{state.mode=button.dataset.labMode;if(state.mode==='event-plan')state.generalEligibilityRequest=(state.generalEligibilityRequest??0)+1;render();}));
+  const telemetryTab=$('[data-lab-mode="parties"]');
+  async function showTelemetry(){
+    let config={};
+    try{config=await (await fetch('/api/local/farm-export?settings')).json();}catch{}
+    telemetryTab.hidden=!config.enabled;
+    if(telemetryTab.hidden&&state.mode==='parties'){state.mode='lab';render();}
+    window.dispatchEvent(new CustomEvent('lab-feed-config',{detail:config}));
+  }
+  window.addEventListener('lab-telemetry',showTelemetry);
+  window.addEventListener('focus',showTelemetry);
+  showTelemetry();
+  $('#open-calculator').onclick=()=>$('#lab-calculator').showModal();
   const rosterRefresh=$('#roster-refresh'),syncNotice=$('#roster-sync-status');
   let noticeTimer;
   function showSyncNotice(message,error=false){

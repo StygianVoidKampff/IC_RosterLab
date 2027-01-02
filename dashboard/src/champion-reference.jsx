@@ -26,6 +26,7 @@ export function ChampionReference({data,accountId,championRequest}){
     return (library?.champions??[]).filter(c=>(spoilers||!c.spoiler)&&(!ownedOnly||owned.has(c.id))&&(!needle||[c.name,c.fullName,c.shortName].some(name=>fold(name).includes(needle))));
   },[library,query,ownedOnly,spoilers,accountId,data.snapshots]);
   const champion=results.find(c=>c.id===selected)??results[0];
+  useEffect(()=>{window.dispatchEvent(new CustomEvent('calculator-champion',{detail:champion?.id}));},[champion?.id]);
   useEffect(()=>{if(champion)document.dispatchEvent(new CustomEvent('roster:champion-selected',{detail:{name:champion.name}}));},[champion?.id]);
   const gear=champion?owned.get(champion.id)?.gear??[]:[];
   function choose(id){setSelected(id);setSection('Overview');}
