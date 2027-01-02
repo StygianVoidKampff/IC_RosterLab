@@ -169,3 +169,22 @@ test('Lifetime progress requires a verified champion counter, never a run-only f
   assert.deepEqual(lifetimeCounters(69,stats),[]);
   assert.deepEqual(lifetimeCounters(140,{jangsao_star_collector_stacks_this_run:30}),[]);
 });
+test('sync trims only its account, preserves linked history and backs up once',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'retention-')),file=path.join(dir,'project.json');
+  try{
+    const seed=structuredClone(project),base=seed.snapshots[0];
+    seed.snapshots=Array.from({length:8},(_,i)=>({...base,id:'s'+i,provenance:{...base.provenance,imported_at:new Date(1700000000000+i*1000).toISOString()}})).reverse();
+    seed.snapshots.push({...base,id:'other',account_id:'epic'});
+    seed.recommendations.push({id:'keep',account_id:'steam',snapshot_id:'s1',statement:'Historical',conclusion_ids:[]});
+    const original=JSON.stringify(seed);
+    fs.writeFileSync(file,original);
+    const bad=sample();bad.details.loot=[];
+    assert.throws(()=>saveGameAccount(file,'steam',bad));
+    assert.equal(fs.readFileSync(file,'utf8'),original);
+    assert.equal(fs.existsSync(file+'.before-retention.json'),false);
+    const result=saveGameAccount(file,'steam',sample());
+    assert.deepEqual(result.project.snapshots.map(s=>s.id),['s7','s6','s5','s4','s1','other',result.snapshot.id]);
+    saveGameAccount(file,'steam',sample());
+    assert.equal(fs.readFileSync(file+'.before-retention.json','utf8'),original);
+  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
