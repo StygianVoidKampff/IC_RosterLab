@@ -96,3 +96,18 @@ test('farm export requires assignment, isolates parties and handles replacement'
   assert.equal(call({target:null,revision:call()[1].revision})[0],200);
   assert.equal(call()[1].source,undefined);
 });
+
+import {convertGems} from './src/scrying.mjs';
+test('Global gem calculator rounds purchases down and requested rewards up',()=>{
+  const result=convertGems(250000,'Gems');
+  assert.equal(result.tokens,84740);
+  assert.equal(result.packs,11);
+  assert.equal(result.levels,181.5);
+  assert.equal(result.feats,20);
+  assert.deepEqual(result,convertGems(500,'Gold chests'));
+  assert.equal(convertGems(499,'Gems').chests,0);
+  assert.equal(convertGems(1,'Packs').cost,22500);
+  assert.deepEqual(convertGems(1,'Packs'),convertGems(7500,'Tokens'));
+  assert.equal(convertGems(2,'Packs',5000,10000).chests,100);
+  assert.equal(convertGems(1,'Tokens',0),null);
+});

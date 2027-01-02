@@ -88,34 +88,8 @@ a{color:#00695e}footer{margin:28px 0}summary{cursor:pointer}#chart svg{width:100
 #purchaseList .scroll{max-height:260px}
 #purchaseList th{z-index:1}
 
-main{width:min(1510px,95%);display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:20px}
-#ratios{position:sticky;top:14px;align-self:start;max-height:calc(100vh - 28px);overflow:auto;grid-column:2;grid-row:1}
-#ratios article{margin:0;padding:16px;font-size:14px}
-#ratios summary{cursor:pointer;font-weight:650;font-size:17px;color:var(--pace)}
-#ratios h3{font-size:14px;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--rule)}
-#ratios .line{gap:4px;margin:4px 0}
-#ratios small{font-size:12px;display:block;margin-top:5px}
-#ratios input,#ratios select{width:100%;min-width:0;padding:7px}
-#ratios a{color:var(--pace)}
-#ratios .tip{margin:9px 0;padding:10px}
+main{width:95%}
 #workspace{min-width:0}
-@media(max-width:1240px){main{display:block;width:min(1190px,94%)}#ratios{position:static;max-height:none;margin-bottom:14px}}
-
-#ratios #gemSlider{padding:0;margin:14px 0 8px;accent-color:var(--pace);cursor:pointer}
-#gemPresets,.ratioTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px}
-#gemPresets button{padding:5px 0;background:transparent;color:var(--axis);border:1px solid var(--rule)}
-#gemPresets button:hover,#gemPresets [aria-pressed=true]{color:var(--pace);border-color:var(--pace);background:color-mix(in srgb,var(--pace) 10%,transparent)}
-.ratioTiles{grid-template-columns:1fr 1fr;margin-top:12px}
-.ratioTiles>div{padding:9px;background:color-mix(in srgb,var(--pace) 8%,transparent);border-radius:8px;color:var(--axis);font-size:12px}
-.ratioTiles b{display:block;color:var(--pace);font-size:21px}
-.ratioTiles>div:nth-child(3){align-self:start}
-#ratios .packRewards{margin:5px -4px -4px;padding:6px;border-radius:6px;background:var(--edge);border:1px solid var(--rule)}
-#ratios .packRewards .line{margin:2px 0;gap:2px}
-#ratios .packRewards b{font-size:12px}
-#ratios #ratioNotes{margin-top:14px;border-top:1px solid var(--rule);padding-top:10px}
-#ratios #ratioNotes summary{font-size:13px;color:var(--axis)}
-#ratioDetails>summary{margin-bottom:10px}
-
 #areaMap{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin:12px 0}
 #areaMap button{background:var(--heat,var(--rule))!important;color:#102c3f!important;padding:7px 1px;line-height:1.45;font-size:14px}
 #areaMap button span{display:block;font-size:12px;font-weight:500}
@@ -139,31 +113,7 @@ main{width:min(1510px,95%);display:grid;grid-template-columns:minmax(0,1fr) 295p
 @media(max-width:520px){#logActions button{font-size:12px;padding:6px}#toolbar nav button{font-size:13px;padding:8px 5px}}
 header,footer{display:none}main{width:98%;padding:5px 0}</style>
 <header><div class="top"><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36"><path fill="#60e2c4" d="M18 1 34 12 18 35 2 12Z"/><path fill="none" stroke="#123949" stroke-width="2" d="M2 12h32M18 1l-7 11 7 22 7-22Z"/></svg>IC Telemetry</div><div class="line"><small id="stamp"></small><a href="docs/farm-setup.html" id="farmSetup" style="color:#8cf1d9" target="_blank" rel="noopener">Farm setup</a><button id="theme" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path class="moon" d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z"/></svg><span id="themeName"></span></button></div></div></header>
-<main><aside id="ratios"><article><details id="ratioDetails" open>
-<summary>Gem calculator</summary>
-<div id="gemControls">
-<input type="range" min="0" max="250000" step="500" value="250000" id="gemSlider" aria-label="Gem budget">
-<div id="gemPresets"><button data-gems="5000">5k</button><button data-gems="25000">25k</button><button data-gems="100000">100k</button><button data-gems="250000">250k</button></div>
-</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-<input id="ratioAmount" aria-label="Amount to convert" type="number" min="0" step="1" value="250000">
-<select id="ratioUnit" aria-label="Convert from"><option>Gems</option><option>Gold chests</option><option>Tokens</option><option value="Packs">Event Champ Pack</option></select></div>
-<div id="ratioOutput" aria-live="polite"></div>
-<details id="ratioNotes"><summary>Rates &amp; sources</summary>
-<small>Per pack, about <a href="https://www.reddit.com/r/idlechampions/comments/1rwadvh/" target="_blank" rel="noopener">16.5 total iLvls</a> across six slots and <a href="https://www.reddit.com/r/idlechampions/comments/x5chvd/" target="_blank" rel="noopener">0.16 epic drops</a>. Average iLvl assumes one champion. Epics include duplicates. Actual drops depend on pity and luck.</small>
-<small>500 gems per gold chest. Feats average 1 in 25 while eligible feats remain. Basic potions exclude Gem Hunter.</small>
-<div id="packRate"></div>
-<small>Use bounties during events.</small>
-<h3>Bounty contracts ? tokens each</h3>
-<div class="line"><span>Tiny</span><b>12</b><span>Small</span><b>72</b></div>
-<div class="line"><span>Medium</span><b>576</b><span>Large</span><b>1,152</b></div>
-<h3>Blacksmithing ? total item levels</h3>
-<div class="line"><span>Common / Uncommon</span><b>1 / 2</b></div>
-<div class="line"><span>Rare / Epic</span><b>6 / 24</b></div>
-<div class="line"><span>Legendary (gold)</span><b>120</b></div>
-<small>Levels spread across uncapped gear.</small>
-<small><a href="https://www.reddit.com/r/idlechampions/comments/o8dfur/" target="_blank" rel="noopener">Feats</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/x5chvd/" target="_blank" rel="noopener">Chest sample</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/yhphli/" target="_blank" rel="noopener">Bounties</a> &middot; <a href="https://www.reddit.com/r/idlechampions/comments/1auxscr/" target="_blank" rel="noopener">Smithing</a></small>
-</details></details></article></aside><div id="workspace"><div class="line" id="toolbar"><nav><button class="active" data-view="farm">Farm overview</button><button data-view="runs">Run history</button><button data-view="plan">Gems &amp; events</button></nav>
+<main><div id="workspace"><div class="line" id="toolbar"><nav><button class="active" data-view="farm">Farm overview</button><button data-view="runs">Run history</button><button data-view="plan">Gems &amp; events</button></nav>
 <div class="line" id="logActions" role="group" aria-label="Log activity"><button id="purchaseToggle" aria-controls="purchase" aria-expanded="false">Log gold chests</button>
 <button id="smithToggle" aria-controls="eventPanel">Log blacksmithing</button>
 <button id="potToggle" aria-controls="eventPanel">Log potion</button></div></div>
@@ -669,55 +619,7 @@ $('champs').onclick=e=>{
  if(up!=null){let a=state.champions;a.splice(up-1,0,a.splice(up,1)[0]);edit()}
  if(remove!=null){state.champions.splice(remove,1);edit()}
 }
-$('ratioDetails').open=!matchMedia('(max-width:1240px)').matches
-$('ratioAmount').oninput=$('ratioUnit').onchange=updateRatios
-$('gemSlider').oninput=()=>{
- $('ratioAmount').value=$('gemSlider').value
- updateRatios()
-}
-$('gemPresets').onclick=e=>{
- if(!e.target.dataset.gems)return
- $('ratioAmount').value=e.target.dataset.gems
- updateRatios()
-}
-function updateRatios(){
- const amount=num($('ratioAmount').value),unit=$('ratioUnit').value
- $('gemControls').hidden=unit!=='Gems'
- const slider=$('gemSlider')
- slider.max=Math.max(250000,Math.ceil(amount/250000)*250000)
- slider.value=amount
- for(const button of $('gemPresets').children)button.setAttribute('aria-pressed',String(+button.dataset.gems===amount))
- const yield25=num($('yield25').value),price=num($('price').value)
- const row=(label,value)=>'<div class="line"><span>'+label+'</span><b>'+value+'</b></div>'
- $('packRate').innerHTML=row('25 golds',yield25?'~'+fmt(yield25)+' tokens':'Set yield')+
-  row('1 Event Champ Pack',price?fmt(price)+' tokens':'Set price')
- const target=unit==='Tokens'||unit==='Packs'
- if(!yield25||!price){
-  $('ratioOutput').textContent='Set positive token and pack rates in Gems & events.'
-  return
- }
- const needed=unit==='Packs'?amount*price:amount
- const chests=target?Math.ceil(needed*25/yield25):unit==='Gems'?Math.floor(amount/500):amount
- const tokens=chests*yield25/25
- // Community sample: a guaranteed bounty and misc roll, plus a wildcard split three ways.
- const rolls=chests*4/3
- const tile=(name,value,detail='')=>'<div>'+name+'<b>'+value+'</b>'+detail+'</div>'
- const packs=Math.floor(tokens/price)
- const decimal=v=>v.toLocaleString('en-US',{maximumFractionDigits:1})
- const rewards='<div class="packRewards">Est. rewards'+
-  row('iLvls','+'+decimal(packs*16.5))+row('Avg. iLvl','+'+decimal(packs*16.5/6))+
-  row('Epics',decimal(packs*.16))+'</div>'
- const feats=chests/25
- $('ratioOutput').innerHTML=(unit==='Gems'?'':row(target?'Est. gem cost':'Gem cost',fmt(chests*500)))+
-  '<div class="ratioTiles">'+tile('Gold chests',fmt(chests))+tile('Avg. feats',feats.toLocaleString('en-US',{maximumFractionDigits:2}))+
-  tile('Est. tokens',fmt(Math.floor(tokens)))+tile('Event Champ Packs',fmt(packs),rewards)+'</div>'+
-  '<small>'+fmt(price)+' tokens per Event Champ Pack &middot; 1 gold + 2 silver chests for one event champion.</small>'+
-  '<h3>Average drops</h3>'+row('Bounty contracts',fmt(rolls))+row('Blacksmith contracts',fmt(rolls*.16))+
-  row('Basic potions',fmt(rolls*.80))+row('Speed included',fmt(rolls*.16))+
-  '<small>1 feat per 25 golds on average, while available.</small>'
-}
 function compute(){
- updateRatios()
  const n=id=>num($(id).value),gph=n('gph')||rate(selected())||0
  const available=Math.max(0,n('balance')-n('reserve')),future=gph*Math.min(48,n('hours'))
  const tokens=n('tokens')+n('contracts'),cost=n('price'),yield25=n('yield25')

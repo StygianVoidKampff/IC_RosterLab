@@ -31,3 +31,12 @@
 #lab-calculator::backdrop{background:#0006}
 #lab-calculator .scrying{display:grid;gap:12px}
 .workspace-mode-switch button[hidden],#farm-source[hidden]{display:none!important}
+
+.gem-tool input[type=range]{width:100%;accent-color:var(--accent);margin:12px 0}
+.gem-tool .line,.gem-columns{display:flex;gap:12px;justify-content:space-between;margin:6px 0}
+.gem-columns{flex-wrap:wrap;gap:22px}
+.gem-columns>div{flex:1 1 200px}
+.gem-tool small{display:block;color:var(--muted);margin:6px 0}
+.gem-tool details{margin-top:12px}
+.gem-tool h3{font-size:15px}
+.gem-tool input[type=number]{width:132px}

@@ -117,3 +117,12 @@ export function summary(runs){
   }
   return {count:runs.length,failures,excluded:excluded+pending.size,gems,ms,rate:ms?gems*3600000/ms:null};
 }
+
+export function convertGems(amount,unit,yield25=4237,price=7500){
+  if(![amount,yield25,price].every(Number.isSafeInteger)||amount<0||yield25<=0||price<=0)return null;
+  const needed=unit==='Packs'?amount*price:amount;
+  const chests=unit==='Gems'?Math.floor(amount/500):unit==='Gold chests'?amount:Math.ceil(needed*25/yield25);
+  if(![needed*25,chests*yield25,chests*500].every(Number.isSafeInteger))return null;
+  const tokens=Math.floor(chests*yield25/25),packs=Math.floor(tokens/price);
+  return {chests,cost:chests*500,tokens,packs,feats:chests/25,rolls:chests*4/3,levels:packs*16.5,epics:packs*.16};
+}

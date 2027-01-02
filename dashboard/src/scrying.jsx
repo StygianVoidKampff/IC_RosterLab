@@ -1,4 +1,5 @@
 import {useFarm} from './farm-feed.jsx';
+import {GemCalculator} from './gem-calculator.jsx';
 import {ChampionGoals} from './champion-goals.jsx';
 import {Telemetry} from './party.jsx';
 import React,{useState,useMemo,useEffect} from 'react';
@@ -159,6 +160,7 @@ export function Calculator({data,accountId,snapshot,rate,edition,selected,events
     {['Gems','Event packs'].includes(tab)&&<div className="pool-fields"><label>Gems / hour {speed===''&&rate>0?'(Telemetry)':''}<input type="number" min="0" placeholder={rate>0?String(Math.round(rate)):'Enter rate'} value={speed} onChange={e=>setSpeed(e.target.value)}/></label>
       {tab==='Gems'&&<label>Hours<input type="number" min="0" value={hours} onChange={e=>time(e.target.value)}/></label>}</div>}
     {tab==='Gems'&&<div className="pool-stats"><Stat name="Projected gems" value={fmt(gems)}/><Stat name="Gold chests at 500 gems" value={fmt(gems==null?null:Math.floor(gems/500))}/></div>}
+    {tab==='Gems'&&<GemCalculator accountId={accountId} gems={gems}/>}
     {['Event packs','Blacksmithing'].includes(tab)&&champion&&<>
       <select aria-label="Calculator champion" value={champion.id} onChange={e=>pick(Number(e.target.value))}>{[...catalog].sort((a,b)=>Number(eventNames.has(b.name))-Number(eventNames.has(a.name))).map(c=><option key={c.id} value={c.id}>{c.name}{eventNames.has(c.name)?' (event)':''}</option>)}</select>
       {tab==='Event packs'?<Development key={scope} scope={scope} champion={champion} preview={gearPreview(state,champion)} rate={pace>0?pace:null}/>:<ChampionGoals key={champion.id} {...{data,accountId,champion,state}}/>}

@@ -1,6 +1,6 @@
 # Telemetry and calculator
 
-Open the potion in the header from any workspace. Gems projects earnings from a manual rate or the last telemetry view opened for this account. Event packs estimates spending and full Epic odds. Blacksmithing opens champion goals. Squad estimates a minimum contract budget for primary members at a chosen average item level.
+Open the potion in the header from any workspace. Gems converts budgets between gems, regular gold chests, tokens and Event Champ Packs. Rates and inputs are saved per account in the browser. Use projected gems transfers the earnings forecast into the converter. The gem forecast projects earnings from a manual rate or the last telemetry view opened for this account. Event packs estimates spending and full Epic odds. Blacksmithing opens champion goals. Squad estimates a minimum contract budget for primary members at a chosen average item level.
 
 Telemetry is optional and hidden by default on new installations. Existing connected installations remain enabled. The formation notebook and party drafts are retained in source and browser storage while the formation workflow is under development.
 
@@ -14,7 +14,7 @@ In Settings, turn Telemetry off to hide Telemetry and Compare runs for this serv
 
 The base Compose file runs independently with manual imports available. The optional override shares only a directory with the independent Telemetry container. No network link or startup order is required. If the collector stops, the last published file remains available.
 
-The embedded dashboard uses a reviewed, data-free copy of contract/telemetry.html. Set IC_TELEMETRY_TEMPLATE to the upstream template path when running the UI build to warn on drift. Never copy dashboard.html or personal exports into the build.
+The embedded dashboard uses a reviewed, data-free copy of contract/telemetry.html. Set IC_TELEMETRY_TEMPLATE to the upstream template path when running the UI build to warn on drift. Keep the standalone calculator sidebar out of the embedded template when refreshing it. Never copy dashboard.html or personal exports into the build.
 
 ### Connect an export directory
 
