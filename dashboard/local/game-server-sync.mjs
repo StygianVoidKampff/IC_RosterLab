@@ -194,13 +194,41 @@ export function normalizeGameAccount(project,accountId,{details,definitions,arch
   return {project:next,snapshot};
 }
 
+// Reserve one slot for the incoming sync before cloning and validating the project.
+function reserveSnapshot(project,accountId){
+  const rows=project.snapshots.filter(s=>s.account_id===accountId);
+  if(rows.length<5)return false;
+  const keep=new Set(rows.sort((a,b)=>Date.parse(a.provenance.imported_at)-Date.parse(b.provenance.imported_at)).slice(-4).map(s=>s.id));
+  function references(value){
+    if(!value||typeof value!=='object')return;
+    if(typeof value.snapshot_id==='string')keep.add(value.snapshot_id);
+    for(const child of Object.values(value))references(child);
+  }
+  for(const [key,value] of Object.entries(project))if(key!=='snapshots')references(value);
+  const before=project.snapshots.length;
+  project.snapshots=project.snapshots.filter(s=>s.account_id!==accountId||keep.has(s.id));
+  return project.snapshots.length<before;
+}
+
 export function saveGameAccount(projectFile,accountId,result){
   // Read after the network call so newer formation/benchmark saves are preserved.
   const original=fs.readFileSync(projectFile,'utf8');
-  const normalized=normalizeGameAccount(JSON.parse(original),accountId,result);
+  const project=JSON.parse(original);
+  const trimmed=reserveSnapshot(project,accountId);
+  const normalized=normalizeGameAccount(project,accountId,result);
   const validator=fileURLToPath(new URL('../../scripts/validate_sync.py',import.meta.url));
   const checked=spawnSync('python',[validator],{input:JSON.stringify(normalized.project),encoding:'utf8',windowsHide:true,timeout:15000});
   if(checked.status!==0)fail('The synchronized data failed project validation. Your saved roster is unchanged.');
+  if(trimmed){
+    const backup=projectFile+'.before-retention.json';
+    if(!fs.existsSync(backup)){
+      const temp=backup+'.'+crypto.randomUUID()+'.tmp';
+      try{
+        fs.writeFileSync(temp,original,{mode:0o600,flag:'wx'});
+        fs.renameSync(temp,backup);
+      }finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
+    }
+  }
   fs.writeFileSync(projectFile+'.before-sync.json',original,{mode:0o600});
   const temporary=projectFile+'.'+crypto.randomUUID()+'.tmp';
   try{fs.writeFileSync(temporary,JSON.stringify(normalized.project,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(temporary,projectFile);}

@@ -76,6 +76,10 @@ credentials. Back up the whole directory, including `local-store/vault.key`.
 Keep real account data and credentials out of Git.
 
 - Connection credentials and private redemption history are encrypted.
+- Each successful game sync keeps the latest **5 normalized snapshots** for that
+  account plus older snapshots linked by project records. The first trim saves a
+  private recovery copy in `project.json.before-retention.json`. Existing event
+  journal captures retain their own champion data.
 - Raw roster backups default to unencrypted `.tar.gz`, keeping the latest
   **15 syncs per account**. Expiring a raw backup does not remove the normalized
   roster snapshots or event journals.
