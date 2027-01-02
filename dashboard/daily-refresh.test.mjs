@@ -8,12 +8,12 @@ import {createDailyRefresh} from './local/daily-refresh.mjs';
 const DAY=86400000,HOUR=3600000;
 async function temporary(run){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roster-refresh-'));try{await run(path.join(dir,'daily.json'));}finally{fs.rmSync(dir,{recursive:true,force:true});}}
 
-test('Daily refresh starts all sources together, coalesces callers and persists freshness across restarts',()=>temporary(async file=>{
+test('Daily refresh serializes roster reads after parallel public sources, coalesces callers and persists freshness across restarts',()=>temporary(async file=>{
   let now=Date.now(),release;const started=[],gate=new Promise(resolve=>{release=resolve;});
   const tasks=()=>Object.fromEntries(['events','champions','codes','roster:steam','roster:epic'].map(id=>[id,async()=>{started.push(id);await gate;}]));
   const refresh=createDailyRefresh(file,{tasks,now:()=>now});
   const first=refresh.run();assert.equal(refresh.run(),first);
-  await Promise.resolve();assert.equal(started.length,5);release();
+  await Promise.resolve();assert.equal(started.length,3);release();
   assert.equal((await first).changed.length,5);
   const restarted=createDailyRefresh(file,{tasks,now:()=>now});assert.deepEqual((await restarted.run()).changed,[]);
   now+=DAY;assert.equal((await restarted.run()).changed.length,5);assert.equal(started.length,10);
@@ -37,4 +37,18 @@ test('Manual refresh bypasses freshness, includes dynamic connected accounts and
   assert.equal((await refresh.run({force:true})).changed.length,3);
   const restarted=createDailyRefresh(file,{tasks});await restarted.run();assert.equal(options.at(-1).includeSpoilers,false);
   assert.equal(calls.filter(id=>id==='events').length,2);
+}));
+
+test('A restart identifies the interrupted account and preserves completed accounts',()=>temporary(async file=>{
+  let release,started;
+  const gate=new Promise(resolve=>{release=resolve;});
+  const second=new Promise(resolve=>{started=resolve;});
+  const tasks=()=>({'roster:a':async()=>{},'roster:b':async()=>{started();await gate;}});
+  const running=createDailyRefresh(file,{tasks}).run();
+  await second;
+  const {sources}=createDailyRefresh(file,{tasks}).status();
+  assert.ok(sources['roster:a'].last_success_at);
+  assert.match(sources['roster:b'].error,/interrupted/);
+  release();await running;
+  assert.equal(createDailyRefresh(file,{tasks}).status().sources['roster:b'].error,undefined);
 }));

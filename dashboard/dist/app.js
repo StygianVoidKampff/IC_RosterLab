@@ -287,12 +287,20 @@ try{
     clearTimeout(noticeTimer);syncNotice.textContent=message;syncNotice.hidden=false;syncNotice.classList.toggle('error',error);
     if(!error)noticeTimer=setTimeout(()=>{syncNotice.hidden=true;},6000);
   }
+  if(location.protocol!=='file:')fetch('/api/local/daily-refresh').then(r=>r.json()).then(status=>{
+    if(rosterRefresh.disabled||status.running)return;
+    const issues=data.accounts.map(a=>{
+      const error=status.sources?.['roster:'+a.id]?.error;
+      return error?a.platform+' - '+error:null;
+    }).filter(Boolean);
+    if(issues.length)showSyncNotice(issues.join(' '),true);
+  }).catch(()=>{});
   rosterRefresh.disabled=location.protocol==='file:';
   if(rosterRefresh.disabled)rosterRefresh.title='Open the local app to sync roster data.';
   rosterRefresh.addEventListener('click',async()=>{
     if(rosterRefresh.disabled)return;
     rosterRefresh.disabled=true;rosterRefresh.classList.add('syncing');rosterRefresh.setAttribute('aria-busy','true');$('#account').disabled=true;
-    showSyncNotice('Refreshing events, champions, codes and connected accounts...');
+    showSyncNotice('Refreshing events, champions, codes and connected accounts...');clearTimeout(noticeTimer);
     try{
       const response=await fetch('/api/local/daily-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({force:true,includeSpoilers:getSpoilersPreference()})});
       const result=await response.json();if(!response.ok)throw Error(result.error??'Refresh failed.');
@@ -303,9 +311,9 @@ try{
       try{localStorage.setItem('ic-roster-lab.roster-updated',String(Date.now()));}catch{}
       document.dispatchEvent(new CustomEvent('roster:events-updated',{detail:result.events}));
       document.dispatchEvent(new CustomEvent('roster:daily-refreshed',{detail:result}));
-      const failures=Object.entries(result.sources).filter(([,source])=>source.error).map(([id])=>id.startsWith('roster:')?(data.accounts.find(a=>a.id===id.slice(7))?.platform??'Account'):id.startsWith('events:')?'Events':id==='champions'?'Champion reference':'Codes');
-      showSyncNotice(failures.length?'Refresh incomplete: '+failures.join(', ')+'. Saved data retained.':'Events, champion reference, codes and all connected accounts refreshed.',!!failures.length);
-    }catch(error){showSyncNotice(error.message,true);}
+      const failures=Object.entries(result.sources).filter(([,source])=>source.error).map(([id,source])=>id.startsWith('roster:')?(data.accounts.find(a=>a.id===id.slice(7))?.platform??'Account')+' - '+source.error:id.startsWith('events:')?'Events':id==='champions'?'Champion reference':'Codes');
+      showSyncNotice(failures.length?'Refresh incomplete: '+failures.join(' / '):'Events, champion reference, codes and all connected accounts refreshed.',!!failures.length);
+    }catch(error){showSyncNotice(error instanceof TypeError?'Refresh connection lost. Check server status and retry.':error.message,true);}
     finally{rosterRefresh.disabled=false;rosterRefresh.classList.remove('syncing');rosterRefresh.removeAttribute('aria-busy');$('#account').disabled=false;}
   });
 

@@ -89,7 +89,8 @@ export function lifetimeCounters(id,stats){
 export function normalizeGameAccount(project,accountId,{details,definitions,archive_id},now=Date.now()){
   if(!project.accounts.some(a=>a.id===accountId))fail('Unknown account.');
   if(!Array.isArray(details?.heroes)||!Array.isArray(details?.loot)||!Array.isArray(definitions?.hero_defines)||!Array.isArray(definitions?.legendary_effect_defines)||!details.legendary_details?.legendary_items)fail('Incomplete game server response. Your saved roster is unchanged.');
-  const next=structuredClone(project),catalog=new Map(next.champions.map(c=>[c.id,c]));
+  // Historical snapshots are immutable. Avoid cloning the entire account history on every refresh.
+  const next={...structuredClone({...project,snapshots:[]}),snapshots:[...project.snapshots]},catalog=new Map(next.champions.map(c=>[c.id,c]));
   const previousSnapshot=next.snapshots.filter(s=>s.account_id===accountId).sort((a,b)=>a.provenance.imported_at.localeCompare(b.provenance.imported_at)).at(-1);
   const previousStates=new Map((previousSnapshot?.champions??[]).map(c=>[c.id,c]));
   const heroes=new Map(definitions.hero_defines.map(h=>[Number(h.id),h]));
@@ -212,26 +213,31 @@ function reserveSnapshot(project,accountId){
 
 export function saveGameAccount(projectFile,accountId,result){
   // Read after the network call so newer formation/benchmark saves are preserved.
-  const original=fs.readFileSync(projectFile,'utf8');
-  const project=JSON.parse(original);
+  const project=JSON.parse(fs.readFileSync(projectFile,'utf8'));
   const trimmed=reserveSnapshot(project,accountId);
   const normalized=normalizeGameAccount(project,accountId,result);
   const validator=fileURLToPath(new URL('../../scripts/validate_sync.py',import.meta.url));
-  const checked=spawnSync('python',[validator],{input:JSON.stringify(normalized.project),encoding:'utf8',windowsHide:true,timeout:15000});
-  if(checked.status!==0)fail('The synchronized data failed project validation. Your saved roster is unchanged.');
-  if(trimmed){
-    const backup=projectFile+'.before-retention.json';
-    if(!fs.existsSync(backup)){
-      const temp=backup+'.'+crypto.randomUUID()+'.tmp';
+  const temporary=projectFile+'.'+crypto.randomUUID()+'.tmp';
+  try{
+    fs.writeFileSync(temporary,JSON.stringify(normalized.project),{flag:'wx',mode:0o600});
+    const fd=fs.openSync(temporary,'r');
+    try{
+      const checked=spawnSync('python',[validator],{stdio:[fd,'ignore','ignore'],windowsHide:true,timeout:15000});
+      if(checked.status!==0)fail('The synchronized data failed project validation. Your saved roster is unchanged.');
+    }finally{fs.closeSync(fd);}
+    const recovery=projectFile+'.before-retention.json';
+    if(trimmed&&!fs.existsSync(recovery)){
+      const temp=recovery+'.'+crypto.randomUUID()+'.tmp';
       try{
-        fs.writeFileSync(temp,original,{mode:0o600,flag:'wx'});
-        fs.renameSync(temp,backup);
+        fs.copyFileSync(projectFile,temp,fs.constants.COPYFILE_EXCL);
+        fs.chmodSync(temp,0o600);
+        fs.renameSync(temp,recovery);
       }finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
     }
+    fs.copyFileSync(projectFile,projectFile+'.before-sync.json');
+    fs.chmodSync(projectFile+'.before-sync.json',0o600);
+    fs.renameSync(temporary,projectFile);
   }
-  fs.writeFileSync(projectFile+'.before-sync.json',original,{mode:0o600});
-  const temporary=projectFile+'.'+crypto.randomUUID()+'.tmp';
-  try{fs.writeFileSync(temporary,JSON.stringify(normalized.project,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(temporary,projectFile);}
   finally{if(fs.existsSync(temporary))fs.unlinkSync(temporary);}
   return normalized;
 }

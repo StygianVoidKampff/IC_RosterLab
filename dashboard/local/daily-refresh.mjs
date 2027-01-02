@@ -9,6 +9,12 @@ const DAY=86400000,RETRY=3600000;
 export function createDailyRefresh(file,{tasks,now=Date.now}={}){
   let state=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{include_spoilers:true,sources:{}};
   let pending=null;
+  for(const source of Object.values(state.sources)){
+    if(source.in_progress||(!source.error&&source.last_attempt_at&&(!source.last_success_at||source.last_attempt_at>source.last_success_at))){
+      source.error='Refresh interrupted by server restart. Retry sync.';
+      delete source.in_progress;
+    }
+  }
   function persist(){
     fs.mkdirSync(path.dirname(file),{recursive:true});
     const temporary=file+'.'+crypto.randomUUID()+'.tmp';
@@ -25,20 +31,29 @@ export function createDailyRefresh(file,{tasks,now=Date.now}={}){
         const source=state.sources[id]??{};
         return force||(!(now()-Date.parse(source.last_success_at)<DAY)&&!(now()-Date.parse(source.last_attempt_at)<RETRY));
       });
-      for(const [id]of due)state.sources[id]={...state.sources[id],last_attempt_at:stamp};
-      if(due.length)persist();
-      const outcomes=await Promise.allSettled(due.map(([,task])=>Promise.resolve().then(task)));
       const changed=[];
-      outcomes.forEach((result,index)=>{
-        const id=due[index][0],source=state.sources[id];
+      async function refresh([id,task]){
+        const source=state.sources[id]={last_success_at:state.sources[id]?.last_success_at,last_attempt_at:stamp,in_progress:true};
+        persist();
+        const [result]=await Promise.allSettled([Promise.resolve().then(task)]);
+        delete source.in_progress;
         if(result.status==='fulfilled'){
           source.last_success_at=new Date(now()).toISOString();delete source.error;changed.push(id);
         }else{
           // Do not persist adapter exceptions, which can contain response internals.
-          source.error=result.reason?.status===409?'Busy. Will retry automatically.':'Refresh failed. Saved data retained.';
+          const reasons=new Map([
+            ['The synchronized data failed project validation. Your saved roster is unchanged.','Project validation failed.'],
+            ['Could not read the game server. Your saved roster is unchanged.','Game server unavailable.'],
+            ['Save credentials for this account in Settings first.','Check your connection in Settings.'],
+            ['Game data contained an invalid numeric field.','Invalid numeric field in game data.']
+          ]);
+          source.error=result.reason?.status===409?'Busy. Will retry automatically.':
+            reasons.get(result.reason?.message)??'Refresh failed. Saved data retained.';
         }
-      });
-      if(due.length)persist();
+        persist();
+      }
+      await Promise.all(due.filter(([id])=>!id.startsWith('roster:')).map(refresh));
+      for(const entry of due)if(entry[0].startsWith('roster:'))await refresh(entry);
       return {changed,sources:Object.fromEntries(Object.keys(available).map(id=>[id,state.sources[id]??{}]))};
     })().finally(()=>{pending=null;});
     return pending;
